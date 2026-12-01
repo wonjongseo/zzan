@@ -1,0 +1,598 @@
+import 'dart:async';
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:get/get.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
+import 'core/ads.dart';
+import 'core/l10n.dart';
+import 'core/services.dart';
+import 'domain/catalog.dart';
+import 'domain/game.dart';
+import 'features/session.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final prefs = await SharedPreferences.getInstance();
+  final settings = Get.put(AppSettings(prefs));
+  final feedback = Get.put(FeedbackService(settings));
+  final ads = Get.put(AdService(prefs));
+  runApp(const ZzanApp());
+  unawaited(feedback.preload());
+  unawaited(ads.initialize());
+  try {
+    await WakelockPlus.enable();
+  } catch (_) {}
+}
+
+const acid = Color(0xffD6FF54),
+    background = Color(0xff121321),
+    surface = Color(0xff202139);
+
+class ZzanApp extends StatelessWidget {
+  const ZzanApp({super.key});
+  @override
+  Widget build(BuildContext context) => GetMaterialApp(
+    title: 'ZZAN',
+    debugShowCheckedModeBanner: false,
+    locale: Locale(Get.find<AppSettings>().locale.value),
+    supportedLocales: supportedLocales,
+    // ignore: deprecated_member_use
+    localizationsDelegates: GlobalMaterialLocalizations.delegates,
+    theme: ThemeData(
+      useMaterial3: true,
+      brightness: Brightness.dark,
+      scaffoldBackgroundColor: background,
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: acid,
+        brightness: Brightness.dark,
+        primary: acid,
+        onPrimary: Colors.black,
+        surface: surface,
+      ),
+      appBarTheme: const AppBarTheme(
+        backgroundColor: background,
+        foregroundColor: Colors.white,
+        centerTitle: false,
+      ),
+      cardTheme: CardThemeData(
+        color: surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: surface,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide.none,
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: acid,
+          foregroundColor: Colors.black,
+          minimumSize: const Size(64, 48),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(17),
+          ),
+          textStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+        ),
+      ),
+      navigationBarTheme: const NavigationBarThemeData(
+        backgroundColor: surface,
+        indicatorColor: Color(0xff414d2e),
+      ),
+    ),
+    home: const HomeScreen(),
+  );
+}
+
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key});
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  int tab = 0, category = -1;
+  String search = '';
+  bool favoritesOnly = false;
+  AppSettings get settings => Get.find<AppSettings>();
+  List<String> get categories => [
+    tx('한국 술게임', '韓国ゲーム', 'Korean classics'),
+    tx('순발력', '反応・集中', 'Reflexes'),
+    tx('운・랜덤', '運・抽選', 'Luck & random'),
+    tx('심리・추리', '心理・推理', 'Social deduction'),
+    tx('대화・협동', '会話・協力', 'Conversation'),
+  ];
+  final colors = [
+    const Color(0xffD6FF54),
+    const Color(0xff8FD8FF),
+    const Color(0xffFFC176),
+    const Color(0xffD6ABFF),
+    const Color(0xffFFA5CF),
+  ];
+  void setup(PlayMode m, {GameDef? game}) =>
+      Get.to(() => SetupScreen(mode: m, game: game));
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: RichText(
+          text: TextSpan(
+            style: const TextStyle(
+              fontSize: 28,
+              fontWeight: FontWeight.w900,
+              letterSpacing: -1.2,
+            ),
+            children: [
+              const TextSpan(
+                text: 'ZZAN',
+                style: TextStyle(color: acid),
+              ),
+              TextSpan(
+                text: '  ${tx('PARTY CLUB', 'PARTY CLUB', 'PARTY CLUB')}',
+                style: const TextStyle(
+                  fontSize: 11,
+                  color: Colors.white54,
+                  letterSpacing: 2,
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          IconButton(
+            onPressed: () => setState(() => tab = 3),
+            icon: const Icon(Icons.settings_outlined),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: Column(
+          children: [
+            Expanded(
+              child: IndexedStack(
+                index: tab,
+                children: [home(), catalog(), history(), settingsPage()],
+              ),
+            ),
+            if (tab <= 1)
+              Obx(
+                () => Get.find<AdService>().available.value
+                    ? const Center(child: SafeBanner())
+                    : const SizedBox.shrink(),
+              ),
+          ],
+        ),
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: tab,
+        onDestinationSelected: (i) => setState(() => tab = i),
+        destinations: [
+          NavigationDestination(
+            icon: const Icon(Icons.home_outlined),
+            selectedIcon: const Icon(Icons.home_rounded),
+            label: tx('홈', 'ホーム', 'Home'),
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.grid_view),
+            label: tx('게임', 'ゲーム', 'Games'),
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.leaderboard_outlined),
+            label: tx('기록', '記録', 'History'),
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.tune),
+            label: tx('설정', '設定', 'Settings'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget heading(String text) => Padding(
+    padding: const EdgeInsets.only(top: 8, bottom: 10),
+    child: Text(
+      text,
+      style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w900),
+    ),
+  );
+  Widget home() => ListView(
+    padding: const EdgeInsets.fromLTRB(18, 12, 18, 22),
+    children: [
+      Container(
+        padding: const EdgeInsets.all(24),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [Color(0xff553A98), Color(0xff352449)],
+          ),
+          borderRadius: BorderRadius.circular(28),
+          border: Border.all(color: Colors.white12),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              '50 GAMES · OFFLINE',
+              style: TextStyle(
+                color: acid,
+                fontSize: 12,
+                letterSpacing: 2,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              tx('오늘은\n뭐 하고 놀까?', '今日は\n何して遊ぶ？', 'What shall\nwe play?'),
+              style: const TextStyle(
+                fontSize: 39,
+                height: 1.05,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              tx(
+                '친구들과 한 대의 폰으로 즐기는 파티 게임',
+                '1台のスマホでみんなと遊ぼう',
+                'One phone. Everyone plays.',
+              ),
+              style: const TextStyle(color: Colors.white70),
+            ),
+            const SizedBox(height: 20),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: () => setup(PlayMode.random),
+                icon: const Icon(Icons.shuffle),
+                label: Text(tx('랜덤 게임 시작', 'ランダムスタート', 'Quick random play')),
+              ),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 22),
+      heading(tx('함께 즐기는 방법', '遊び方', 'Ways to play')),
+      GridView.count(
+        crossAxisCount: 2,
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        mainAxisSpacing: 9,
+        crossAxisSpacing: 9,
+        childAspectRatio: 1.24,
+        children: [
+          for (final e in [
+            (PlayMode.party, '🎉'),
+            (PlayMode.tournament, '🏆'),
+            (PlayMode.teams, '⚔️'),
+            (PlayMode.couple, '🤝'),
+            (PlayMode.custom, '🧩'),
+            (PlayMode.single, '🎮'),
+          ])
+            InkWell(
+              borderRadius: BorderRadius.circular(20),
+              onTap: () => e.$1 == PlayMode.single
+                  ? setState(() => tab = 1)
+                  : setup(e.$1),
+              child: Container(
+                padding: const EdgeInsets.all(15),
+                decoration: BoxDecoration(
+                  color: surface,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: Colors.white10),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(e.$2, style: const TextStyle(fontSize: 32)),
+                    Text(
+                      modeName(e.$1),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 16,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+      const SizedBox(height: 20),
+      heading(tx('게임 카테고리', 'カテゴリー', 'Categories')),
+      for (int i = 0; i < 5; i++)
+        Card(
+          child: ListTile(
+            leading: CircleAvatar(
+              backgroundColor: colors[i],
+              foregroundColor: Colors.black,
+              child: Text(
+                '${i + 1}',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+            ),
+            title: Text(
+              categories[i],
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+            subtitle: Text('10 ${tx('종', '種類', 'games')}'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => setState(() {
+              tab = 1;
+              category = i;
+              favoritesOnly = false;
+              search = '';
+            }),
+          ),
+        ),
+    ],
+  );
+  Widget catalog() => Obx(() {
+    final favorites = settings.favorites.toSet();
+    final list = games
+        .where(
+          (g) =>
+              (category < 0 || g.category == category) &&
+              (!favoritesOnly || favorites.contains(g.id)) &&
+              ('${g.ko} ${g.ja} ${g.en}'.toLowerCase().contains(
+                search.toLowerCase(),
+              )),
+        )
+        .toList();
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+          child: TextField(
+            onChanged: (v) => setState(() => search = v),
+            decoration: InputDecoration(
+              prefixIcon: const Icon(Icons.search),
+              hintText: tx('게임 검색', 'ゲームを検索', 'Search games'),
+            ),
+          ),
+        ),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          child: Row(
+            children: [
+              ChoiceChip(
+                label: Text(tx('전체', 'すべて', 'All')),
+                selected: category < 0 && !favoritesOnly,
+                onSelected: (_) => setState(() {
+                  category = -1;
+                  favoritesOnly = false;
+                }),
+              ),
+              const SizedBox(width: 6),
+              FilterChip(
+                label: const Icon(Icons.favorite, size: 17),
+                selected: favoritesOnly,
+                onSelected: (v) => setState(() => favoritesOnly = v),
+              ),
+              for (int i = 0; i < 5; i++)
+                Padding(
+                  padding: const EdgeInsets.only(left: 6),
+                  child: ChoiceChip(
+                    label: Text(categories[i]),
+                    selected: category == i,
+                    onSelected: (_) => setState(() => category = i),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: ListView.builder(
+            padding: const EdgeInsets.all(12),
+            itemCount: list.length,
+            itemBuilder: (context, i) {
+              final g = list[i];
+              return Card(
+                child: ListTile(
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 7,
+                  ),
+                  leading: Container(
+                    width: 50,
+                    height: 55,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: colors[g.category].withValues(alpha: .13),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Text(g.icon, style: const TextStyle(fontSize: 29)),
+                  ),
+                  title: Text(
+                    g.name,
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  subtitle: Text(
+                    '${g.minPlayers}–10 ${tx('명', '人', 'players')} · ${g.assisted ? tx('함께 판정', 'みんなで判定', 'Group judge') : tx('자동 판정', '自動判定', 'Auto result')}',
+                    maxLines: 1,
+                  ),
+                  trailing: IconButton(
+                    icon: Icon(
+                      favorites.contains(g.id)
+                          ? Icons.favorite
+                          : Icons.favorite_border,
+                      color: favorites.contains(g.id)
+                          ? Colors.pinkAccent
+                          : Colors.white54,
+                    ),
+                    onPressed: () => settings.favorite(g.id),
+                  ),
+                  onTap: () => setup(PlayMode.single, game: g),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  });
+  Widget history() => Obx(
+    () => ListView(
+      padding: const EdgeInsets.all(18),
+      children: [
+        heading(tx('지난 파티', '過去のパーティー', 'Past sessions')),
+        if (settings.history.isEmpty)
+          Padding(
+            padding: const EdgeInsets.all(28),
+            child: Text(
+              tx(
+                '아직 기록이 없어요. 게임을 시작하세요!',
+                'まだ記録がありません。',
+                'No sessions yet. Let’s play!',
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ),
+        for (final r in settings.history)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(15),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${r['date']}'.split('T').first,
+                    style: const TextStyle(color: Colors.white54),
+                  ),
+                  Text(
+                    '${r['rounds']} ${tx('라운드', 'ラウンド', 'rounds')}',
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  for (final p in (r['players'] as List))
+                    Text('${p['name']}  ·  ${p['score']}'),
+                ],
+              ),
+            ),
+          ),
+        if (settings.history.isNotEmpty)
+          TextButton(
+            onPressed: () => Get.dialog(
+              AlertDialog(
+                title: Text(tx('기록 삭제?', '記録を削除？', 'Clear history?')),
+                actions: [
+                  TextButton(
+                    onPressed: () => Get.back(),
+                    child: Text(tx('취소', 'キャンセル', 'Cancel')),
+                  ),
+                  TextButton(
+                    onPressed: () {
+                      settings.clearHistory();
+                      Get.back();
+                    },
+                    child: Text(tx('삭제', '削除', 'Delete')),
+                  ),
+                ],
+              ),
+            ),
+            child: Text(tx('전체 기록 삭제', '全記録を削除', 'Clear all history')),
+          ),
+      ],
+    ),
+  );
+  Widget settingsPage() => Obx(
+    () => ListView(
+      padding: const EdgeInsets.all(18),
+      children: [
+        heading(tx('언어', '言語', 'Language')),
+        Wrap(
+          spacing: 7,
+          children: [
+            for (final l in [('ko', '한국어'), ('ja', '日本語'), ('en', 'English')])
+              ChoiceChip(
+                label: Text(l.$2),
+                selected: settings.locale.value == l.$1,
+                onSelected: (_) {
+                  settings.language(l.$1);
+                  setState(() {});
+                },
+              ),
+          ],
+        ),
+        heading(tx('게임 피드백', 'ゲーム演出', 'Game feedback')),
+        SwitchListTile(
+          title: Text(tx('햅틱', '触覚', 'Haptics')),
+          value: settings.haptic.value,
+          onChanged: (v) => settings.toggle('haptic', settings.haptic, v),
+        ),
+        if (settings.haptic.value)
+          Slider(
+            value: settings.strength.value,
+            min: .1,
+            max: 1,
+            onChanged: (v) => settings.slider('strength', settings.strength, v),
+          ),
+        SwitchListTile(
+          title: Text(tx('효과음', '効果音', 'Sound effects')),
+          value: settings.sfx.value,
+          onChanged: (v) => settings.toggle('sfx', settings.sfx, v),
+        ),
+        if (settings.sfx.value)
+          Slider(
+            value: settings.volume.value,
+            onChanged: (v) => settings.slider('volume', settings.volume, v),
+          ),
+        SwitchListTile(
+          title: Text(tx('배경 음악', 'BGM', 'Music')),
+          value: settings.bgm.value,
+          onChanged: (v) => settings.toggle('bgm', settings.bgm, v),
+        ),
+        if (settings.bgm.value)
+          Slider(
+            value: settings.musicVolume.value,
+            onChanged: (v) =>
+                settings.slider('musicVolume', settings.musicVolume, v),
+          ),
+        SwitchListTile(
+          title: Text(tx('동작 감소', '動きを減らす', 'Reduce motion')),
+          value: settings.reduced.value,
+          onChanged: (v) => settings.toggle('reduced', settings.reduced, v),
+        ),
+        FilledButton.tonal(
+          onPressed: () =>
+              Get.find<FeedbackService>().emit(FeedbackKind.celebration),
+          child: Text(tx('연출 테스트', '演出テスト', 'Preview feedback')),
+        ),
+        heading(tx('정보', '情報', 'About')),
+        ListTile(
+          title: Text(tx('광고 개인정보 설정', '広告プライバシー設定', 'Ad privacy options')),
+          onTap: () => Get.find<AdService>().privacyOptions(),
+        ),
+        ListTile(
+          title: Text(tx('개인정보 안내', 'プライバシー', 'Privacy')),
+          subtitle: Text(
+            tx(
+              '이름과 게임 기록은 기기에 저장됩니다. 광고 SDK는 동의 설정을 따릅니다.',
+              '名前と記録は端末に保存され、広告SDKは同意設定に従います。',
+              'Names and history are stored on device. Ads follow consent settings.',
+            ),
+          ),
+        ),
+        const ListTile(
+          title: Text('ZZAN · 1.0.0'),
+          subtitle: Text('50 games · No account · Offline first'),
+        ),
+        ListTile(
+          title: Text(tx('오픈소스 라이선스', 'ライセンス', 'Open-source licenses')),
+          onTap: () => showLicensePage(
+            context: context,
+            applicationName: 'ZZAN',
+            applicationVersion: '1.0.0',
+          ),
+        ),
+      ],
+    ),
+  );
+}
