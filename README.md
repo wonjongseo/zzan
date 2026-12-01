@@ -1,6 +1,6 @@
 # ZZAN — Party Club
 
-한국식 놀이와 조작형 미니게임을 합친 오프라인 파티 게임. Flutter/GetX + Flame 기반의 iOS/Android 앱. 게임 50종, 한국어/일본어/영어를 제공하는 첫 전체 기능 구현 후보입니다.
+한국식 놀이와 조작형 미니게임을 합친 오프라인 파티 게임. Flutter/GetX + Flame 기반의 iOS/Android 앱. 게임 50종, 한국어/일본어/영어를 제공하는 v1.1.0 체감 품질 개선 후보입니다.
 
 - [제품 사양 및 현재 상태](SPEC.md)
 - [출시 체크리스트](docs/RELEASE_CHECKLIST.md)
@@ -19,6 +19,19 @@ flutter run
 ```
 
 지원 기본값은 Android API 23 이상(Flutter 및 각 플러그인의 실제 최솟값 적용), iOS 15 이상, 세로 화면입니다. 패키지/번들 ID `com.zzan.zzan`는 스토어 등록 전에 확인합니다.
+
+## iOS 재설치 및 피드백 확인
+
+이전 오디오 플러그인 의존성을 제거했으므로 기존 Xcode 세션을 닫고 프로젝트 루트에서:
+
+```sh
+flutter clean
+flutter pub get
+flutter build ios --config-only --no-codesign
+open ios/Runner.xcworkspace
+```
+
+Flutter에서 생성된 워크스페이스를 열고 실제 iPhone을 선택합니다. 설정 → 게임 피드백에서 햅틱과 효과음 각각의 재생 요청을 시험하고, 기기의 미디어 볼륨 및 시스템 햅틱 설정을 확인합니다. 배경 음악은 라운드 진행 중에만 재생합니다. iOS 무음 모드에서도 앱의 오디오 스위치가 켜져 있으면 소리가 날 수 있습니다. 실제 기기에서 확인하기 전까지 감각 연출 품질을 보장하지 않습니다.
 
 ## 광고
 
@@ -47,6 +60,7 @@ flutter build ipa --release
 ## 소스 구성
 
 - `lib/domain/`: 참가자, 게임 50종 정의, 승패·점수.
+- `lib/ui/`: 50종 자체 벡터 일러스트와 마스코트, 게임 설명, 공통 연출.
 - `lib/games/`: 다섯 게임군의 실제 인터랙션, 공통 게임 수명주기.
 - `lib/core/`: 다국어·설정·로컬 저장소·효과음·햅틱·AdMob.
 - `lib/features/`: 참가자 설정 및 세션 모드.

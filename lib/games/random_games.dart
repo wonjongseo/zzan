@@ -1,11 +1,15 @@
 import 'dart:async';
 import 'dart:math';
+
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+
 import '../core/l10n.dart';
 import '../core/services.dart';
 import '../domain/game.dart';
 import 'game_base.dart';
+import '../ui/party_art.dart';
+import '../ui/party_effects.dart';
 
 class RandomGame extends StatefulWidget {
   const RandomGame(this.context, {super.key});
@@ -22,7 +26,12 @@ class _RandomGameState extends GameState<RandomGame>
   late int secret, floor;
   double angle = 0, water = 0, cap = .1;
   bool busy = false, started = false;
-  int low = 1, high = 100, guess = 50, mission = 0;
+  int low = 1,
+      high = 100,
+      guess = 50,
+      mission = 0,
+      rollNumber = 0,
+      heartBeat = 0;
   final selected = <int>{}, chain = <int, int>{};
   final fingers = <int, Offset>{};
   Timer? drawTimer;
@@ -151,7 +160,10 @@ class _RandomGameState extends GameState<RandomGame>
           t.cancel();
           return;
         }
-        if (!paused) feedback.emit(FeedbackKind.heartbeat);
+        if (!paused) {
+          feedback.emit(FeedbackKind.heartbeat);
+          refresh(() => heartBeat++);
+        }
       }),
     );
   }
@@ -188,8 +200,13 @@ class _RandomGameState extends GameState<RandomGame>
       case 22:
         return layout([
           currentPlayer(),
+          PartyEntrance(
+            token: heartBeat,
+            enabled: !reduced,
+            child: const PartyArt(id: 22, height: 180),
+          ),
           heading(
-            '💣',
+            tx('폭탄 돌리기', '爆弾回し', 'Hot potato'),
             detail: started
                 ? tx('폰을 안전하게 전달하세요', '安全にスマホを渡そう', 'Pass the phone safely')
                 : tx('남은 시간은 비밀', '残り時間は秘密', 'The timer is hidden'),
@@ -197,11 +214,8 @@ class _RandomGameState extends GameState<RandomGame>
           if (!started)
             action(tx('시작', '開始', 'Start'), hotPotato)
           else ...[
-            TweenAnimationBuilder<double>(
-              tween: Tween(begin: 0, end: 1),
-              duration: const Duration(seconds: 1),
-              builder: (_, v, child) =>
-                  LinearProgressIndicator(value: null, color: Colors.redAccent),
+            const Center(
+              child: Icon(Icons.favorite, color: Colors.redAccent, size: 32),
             ),
             action(tx('다음 사람에게 전달', '次の人へ', 'Pass'), next),
           ],
@@ -464,11 +478,28 @@ class _RandomGameState extends GameState<RandomGame>
       case 28:
         return layout([
           currentPlayer(),
+          TweenAnimationBuilder<double>(
+            key: ValueKey(rollNumber),
+            tween: Tween(begin: 0, end: 1),
+            duration: Duration(
+              milliseconds: reduced || rollNumber == 0 ? 0 : 500,
+            ),
+            curve: Curves.easeOutCubic,
+            child: const PartyArt(id: 28, height: 172, width: 172),
+            builder: (_, v, child) => Center(
+              child: Transform.rotate(
+                angle: busy ? sin(v * pi * 4) * (1 - v) * .65 : 0,
+                child: child,
+              ),
+            ),
+          ),
           heading(
-            mission == 0 ? '🎲' : '$mission / 14',
-            detail: mission == 0
+            busy
+                ? tx('굴리는 중…', '振っています…', 'Rolling…')
+                : mission == 0
                 ? tx('14면 미션 주사위', '14面ミッション', '14-sided mission die')
-                : missions[mission - 1],
+                : '$mission / 14',
+            detail: !busy && mission > 0 ? missions[mission - 1] : null,
           ),
           action(
             tx('주사위 굴리기', '振る', 'Roll'),
@@ -478,15 +509,16 @@ class _RandomGameState extends GameState<RandomGame>
                     refresh(() {
                       busy = true;
                       mission = 1 + rng.nextInt(14);
+                      rollNumber++;
                     });
-                    feedback.emit(FeedbackKind.reveal);
-                    later(
-                      const Duration(milliseconds: 500),
-                      () => refresh(() => busy = false),
-                    );
+                    feedback.emit(FeedbackKind.tick);
+                    later(Duration(milliseconds: reduced ? 0 : 500), () {
+                      refresh(() => busy = false);
+                      feedback.emit(FeedbackKind.reveal);
+                    });
                   },
           ),
-          if (mission > 0)
+          if (mission > 0 && !busy)
             action(
               tx('완료 또는 건너뛰기', '完了またはパス', 'Done or pass'),
               () => finish(GameResult(note: missions[mission - 1])),

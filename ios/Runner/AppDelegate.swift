@@ -1,11 +1,20 @@
 import Flutter
 import UIKit
 import CoreHaptics
+import AVFoundation
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   private var feedbackEngine: CHHapticEngine?
   private var feedbackPlayer: CHHapticPatternPlayer?
+  private var effectPlayers: [String: [AVAudioPlayer]] = [:]
+  private var partyMusic: AVAudioPlayer?
+  private var audioConfigured = false
+  private let effects = ["tap", "tick", "impact", "correct", "wrong", "countdown", "heartbeat", "reveal", "finish", "celebration"]
+  private let selection = UISelectionFeedbackGenerator()
+  private let light = UIImpactFeedbackGenerator(style: .light)
+  private let heavy = UIImpactFeedbackGenerator(style: .heavy)
+  private let notification = UINotificationFeedbackGenerator()
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
@@ -15,40 +24,187 @@ import CoreHaptics
     )
     channel.setMethodCallHandler { [weak self] call, result in
       guard let self = self else { result(false); return }
+      let args = call.arguments as? [String: Any] ?? [:]
+      let kind = args["kind"] as? String ?? "tap"
       switch call.method {
+      case "prepare":
+        self.prepareFeedback()
+        result(true)
       case "play":
-        let args = call.arguments as? [String: Any] ?? [:]
-        let strength = min(1, max(0, args["strength"] as? Double ?? 1))
-        result(self.play(args["kind"] as? String ?? "tap", strength: Float(strength)))
-      case "stop":
+        let strength = Float(min(1, max(0, args["strength"] as? Double ?? 1)))
+        result(self.play(kind, strength: strength))
+      case "sound":
+        let volume = Float(min(1, max(0, args["volume"] as? Double ?? 0.75)))
+        result(self.sound(kind, volume: volume))
+      case "music":
+        let enabled = args["enabled"] as? Bool ?? false
+        let volume = Float(min(1, max(0, args["volume"] as? Double ?? 0.35)))
+        result(self.music(enabled, volume: volume))
+      case "stopSounds":
+        self.stopSounds()
+        result(true)
+      case "stopHaptics":
         self.stopHaptics()
-        result(nil)
+        result(true)
+      case "stop":
+        self.stopFeedback()
+        result(true)
       default: result(FlutterMethodNotImplemented)
       }
     }
     NotificationCenter.default.addObserver(
-      self, selector: #selector(stopHaptics),
+      self, selector: #selector(stopFeedback),
       name: UIApplication.willResignActiveNotification, object: nil
+    )
+    NotificationCenter.default.addObserver(
+      self, selector: #selector(audioInterrupted(_:)),
+      name: AVAudioSession.interruptionNotification, object: nil
     )
   }
 
-  @objc private func stopHaptics() {
+  private func prepareFeedback() {
+    selection.prepare()
+    light.prepare()
+    heavy.prepare()
+    notification.prepare()
+    _ = setupHaptics()
+    // Loading bundled WAVs does not activate the audio session.
+    for effect in effects {
+      if effectPlayers[effect] == nil, let player = loadAudio(effect) {
+        effectPlayers[effect] = [player]
+      }
+    }
+  }
+
+  private func loadAudio(_ name: String) -> AVAudioPlayer? {
+    let key = FlutterDartProject.lookupKey(forAsset: "assets/audio/\(name).wav")
+    guard let path = Bundle.main.path(forResource: key, ofType: nil) else { return nil }
+    guard let player = try? AVAudioPlayer(contentsOf: URL(fileURLWithPath: path)) else { return nil }
+    player.prepareToPlay()
+    return player
+  }
+
+  private func activateAudio() -> Bool {
+    if audioConfigured { return true }
+    do {
+      // Game audio is an explicit app setting. Playback works in iOS silent
+      // mode and mixes with music from other apps; app mute still wins.
+      try AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.mixWithOthers])
+      try AVAudioSession.sharedInstance().setActive(true)
+      audioConfigured = true
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  private func sound(_ kind: String, volume: Float) -> Bool {
+    guard effects.contains(kind) else { return false }
+    if volume <= 0 { return true }
+    guard UIApplication.shared.applicationState == .active, activateAudio() else { return false }
+    var voices = effectPlayers[kind] ?? []
+    var available = voices.first(where: { !$0.isPlaying })
+    if available == nil && voices.count < 3, let player = loadAudio(kind) {
+      voices.append(player)
+      effectPlayers[kind] = voices
+      available = player
+    }
+    guard let player = available ?? voices.first else { return false }
+    player.currentTime = 0
+    player.volume = volume
+    return player.play()
+  }
+
+  private func music(_ enabled: Bool, volume: Float) -> Bool {
+    if !enabled {
+      partyMusic?.stop()
+      partyMusic?.currentTime = 0
+      return true
+    }
+    guard UIApplication.shared.applicationState == .active, activateAudio() else { return false }
+    if partyMusic == nil { partyMusic = loadAudio("party") }
+    guard let player = partyMusic else { return false }
+    player.numberOfLoops = -1
+    player.volume = volume
+    return player.isPlaying || player.play()
+  }
+
+  private func stopSounds() {
+    for voices in effectPlayers.values {
+      for player in voices { player.stop(); player.currentTime = 0 }
+    }
+  }
+
+  @objc private func audioInterrupted(_ note: Notification) {
+    if let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+       raw == AVAudioSession.InterruptionType.began.rawValue {
+      stopFeedback()
+    }
+  }
+
+  @objc private func stopFeedback() {
+    stopSounds()
+    _ = music(false, volume: 0)
+    stopHaptics()
+    if audioConfigured {
+      try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation])
+      audioConfigured = false
+    }
+  }
+
+  private func stopHaptics() {
     try? feedbackPlayer?.stop(atTime: CHHapticTimeImmediate)
     feedbackPlayer = nil
     feedbackEngine?.stop(completionHandler: nil)
     feedbackEngine = nil
   }
 
+  private func setupHaptics() -> Bool {
+    guard CHHapticEngine.capabilitiesForHardware().supportsHaptics else { return false }
+    if feedbackEngine != nil { return true }
+    do {
+      let engine = try CHHapticEngine()
+      engine.isAutoShutdownEnabled = true
+      engine.playsHapticsOnly = true
+      engine.resetHandler = { [weak self, weak engine] in
+        DispatchQueue.main.async {
+          if self?.feedbackEngine === engine { self?.feedbackEngine = nil }
+        }
+      }
+      engine.stoppedHandler = { [weak self, weak engine] _ in
+        DispatchQueue.main.async {
+          if self?.feedbackEngine === engine { self?.feedbackEngine = nil }
+        }
+      }
+      try engine.start()
+      feedbackEngine = engine
+      return true
+    } catch { return false }
+  }
+
+  private func fallbackHaptic(_ kind: String, strength: Float) {
+    switch kind {
+    case "tap", "tick": light.impactOccurred(intensity: CGFloat(strength)); light.prepare()
+    case "correct", "celebration": notification.notificationOccurred(.success); notification.prepare()
+    case "wrong": notification.notificationOccurred(.error); notification.prepare()
+    case "finish", "impact": heavy.impactOccurred(intensity: CGFloat(strength)); heavy.prepare()
+    default: selection.selectionChanged(); selection.prepare()
+    }
+  }
+
   private func play(_ kind: String, strength: Float) -> Bool {
     if strength == 0 { return true }
-    guard CHHapticEngine.capabilitiesForHardware().supportsHaptics else {
-      let generator = UIImpactFeedbackGenerator(style: kind == "finish" || kind == "wrong" ? .heavy : .light)
-      generator.impactOccurred(intensity: CGFloat(strength))
+    guard UIApplication.shared.applicationState == .active else { return true }
+    if kind == "tap" || kind == "tick" {
+      fallbackHaptic(kind, strength: strength)
+      return true
+    }
+    guard setupHaptics(), let engine = feedbackEngine else {
+      fallbackHaptic(kind, strength: strength)
       return true
     }
     let points: [(Double, Float, Float)]
     switch kind {
-    case "tick": points = [(0, 0.22, 0.8)]
     case "impact": points = [(0, 0.92, 0.65)]
     case "correct": points = [(0, 0.45, 0.5), (0.075, 0.85, 0.8)]
     case "wrong": points = [(0, 0.95, 0.2), (0.13, 0.65, 0.25)]
@@ -60,11 +216,6 @@ import CoreHaptics
     default: points = [(0, 0.4, 0.75)]
     }
     do {
-      if feedbackEngine == nil {
-        feedbackEngine = try CHHapticEngine()
-        feedbackEngine?.isAutoShutdownEnabled = true
-      }
-      guard let engine = feedbackEngine else { return false }
       try engine.start()
       try? feedbackPlayer?.stop(atTime: CHHapticTimeImmediate)
       let events = points.map { point in
@@ -73,13 +224,13 @@ import CoreHaptics
           CHHapticEventParameter(parameterID: .hapticSharpness, value: point.2)
         ], relativeTime: point.0)
       }
-      let pattern = try CHHapticPattern(events: events, parameters: [])
-      feedbackPlayer = try engine.makePlayer(with: pattern)
+      feedbackPlayer = try engine.makePlayer(with: CHHapticPattern(events: events, parameters: []))
       try feedbackPlayer?.start(atTime: CHHapticTimeImmediate)
       return true
     } catch {
       stopHaptics()
-      return false
+      fallbackHaptic(kind, strength: strength)
+      return true
     }
   }
 }
