@@ -1,11 +1,15 @@
 import 'dart:async';
 import 'dart:math';
+
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+
 import '../core/services.dart';
 import '../core/l10n.dart';
 import '../domain/game.dart';
+import '../ui/party_effects.dart';
+import '../ui/party_art.dart';
 
 class GameContext {
   GameContext(this.game, this.players, this.onFinish, {Random? random})
@@ -54,7 +58,14 @@ abstract class GameState<T extends StatefulWidget> extends State<T>
         }
         if (paused) return;
         setState(() => seconds--);
-        onTick?.call();
+        if (onTick != null) {
+          onTick();
+        } else if (ctx.game.id != 11 &&
+            ctx.game.id != 16 &&
+            seconds > 0 &&
+            seconds <= 3) {
+          feedback.emit(FeedbackKind.countdown);
+        }
         if (seconds <= 0) {
           t.cancel();
           onEnd();
@@ -151,10 +162,14 @@ abstract class GameState<T extends StatefulWidget> extends State<T>
   );
   Widget heading(String text, {String? detail}) => Column(
     children: [
-      Text(
-        text,
-        textAlign: TextAlign.center,
-        style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w900),
+      PartyEntrance(
+        token: text,
+        enabled: !reduced,
+        child: Text(
+          text,
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w900),
+        ),
       ),
       if (detail != null)
         Padding(
@@ -197,13 +212,16 @@ abstract class GameState<T extends StatefulWidget> extends State<T>
   Widget action(String title, VoidCallback? onTap, {Color? color}) => SizedBox(
     height: 58,
     child: FilledButton(
-      style: color == null
+      style: FilledButton.styleFrom(
+        backgroundColor: color ?? gameAccent(ctx.game.id),
+        foregroundColor: color == null ? Colors.black : Colors.white,
+      ),
+      onPressed: onTap == null
           ? null
-          : FilledButton.styleFrom(
-              backgroundColor: color,
-              foregroundColor: Colors.white,
-            ),
-      onPressed: onTap,
+          : () {
+              tap();
+              onTap();
+            },
       child: Text(
         title,
         textAlign: TextAlign.center,
@@ -222,7 +240,10 @@ abstract class GameState<T extends StatefulWidget> extends State<T>
       for (final p in candidates ?? players)
         ActionChip(
           backgroundColor: Color(p.color).withValues(alpha: .23),
-          onPressed: () => f(p),
+          onPressed: () {
+            tap();
+            f(p);
+          },
           label: Text(
             p.name,
             style: const TextStyle(fontWeight: FontWeight.bold),
@@ -244,7 +265,10 @@ abstract class GameState<T extends StatefulWidget> extends State<T>
           ),
         ),
         const SizedBox(height: 16),
-        action(tx('준비 완료', '準備完了', 'Ready'), reveal),
+        action(tx('준비 완료', '準備完了', 'Ready'), () {
+          feedback.emit(FeedbackKind.reveal);
+          reveal();
+        }),
       ],
     ),
   );

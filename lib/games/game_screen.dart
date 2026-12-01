@@ -1,9 +1,13 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+
 import '../core/l10n.dart';
 import '../core/services.dart';
 import '../domain/game.dart';
+import '../ui/party_art.dart';
+import '../ui/party_effects.dart';
+import '../ui/game_guide_view.dart';
 import 'game_base.dart';
 import 'classics.dart';
 import 'skill_games.dart';
@@ -28,17 +32,22 @@ class _GameScreenState extends State<GameScreen> {
     complete,
   );
   FeedbackService get fx => Get.find<FeedbackService>();
+  @override
+  void initState() {
+    super.initState();
+    fx.preload();
+  }
+
   void complete(GameResult r) {
     if (finished || !mounted) return;
     finished = true;
     setState(() => result = r);
-    fx.stop().then((_) {
-      if (mounted && !r.skipped) {
-        fx.emit(
-          r.losers.isEmpty ? FeedbackKind.celebration : FeedbackKind.finish,
-        );
-      }
-    });
+    fx.stopMusic();
+    if (!r.skipped) {
+      fx.emit(
+        r.losers.isEmpty ? FeedbackKind.celebration : FeedbackKind.finish,
+      );
+    }
   }
 
   @override
@@ -63,7 +72,15 @@ class _GameScreenState extends State<GameScreen> {
     final g = widget.game;
     return Scaffold(
       appBar: AppBar(
-        title: Text(g.name),
+        title: Row(
+          children: [
+            PartyArt(id: g.id, width: 38, height: 38, compact: true, radius: 9),
+            const SizedBox(width: 9),
+            Expanded(
+              child: Text(g.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
+          ],
+        ),
         actions: [
           IconButton(
             tooltip: tx('라운드 건너뛰기', 'ラウンドをスキップ', 'Skip round'),
@@ -73,68 +90,62 @@ class _GameScreenState extends State<GameScreen> {
         ],
       ),
       body: SafeArea(
-        child: !started && !finished
-            ? Center(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                        g.icon,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 92),
+        child: FeedbackSurface(
+          service: fx,
+          child: !started && !finished
+              ? Column(
+                  children: [
+                    Expanded(
+                      child: ListView(
+                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                        children: [
+                          GameGuideView(game: g),
+                          const SizedBox(height: 12),
+                          Text(
+                            '${widget.players.length} ${tx('명', '人', 'players')}',
+                          ),
+                          Wrap(
+                            spacing: 6,
+                            children: widget.players
+                                .map(
+                                  (p) => Chip(
+                                    avatar: CircleAvatar(
+                                      backgroundColor: Color(p.color),
+                                      radius: 9,
+                                      child: const SizedBox.shrink(),
+                                    ),
+                                    label: Text(p.name),
+                                  ),
+                                )
+                                .toList(),
+                          ),
+                        ],
                       ),
-                      Text(
-                        g.name,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 34,
-                          fontWeight: FontWeight.w900,
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.icon(
+                          onPressed: () {
+                            setState(() => started = true);
+                            fx.emit(FeedbackKind.reveal);
+                            fx.startMusic();
+                          },
+                          icon: const Icon(Icons.play_arrow_rounded),
+                          label: Text(tx('게임 시작', 'ゲーム開始', 'Start game')),
                         ),
                       ),
-                      const SizedBox(height: 16),
-                      Text(
-                        g.rules,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 19,
-                          height: 1.5,
-                          color: Colors.white70,
-                        ),
-                      ),
-                      const SizedBox(height: 24),
-                      Text(
-                        '${widget.players.length} ${tx('명', '人', 'players')}',
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 6,
-                        alignment: WrapAlignment.center,
-                        children: widget.players
-                            .map((p) => Chip(label: Text(p.name)))
-                            .toList(),
-                      ),
-                      const SizedBox(height: 24),
-                      FilledButton(
-                        onPressed: () {
-                          setState(() => started = true);
-                          fx.emit(FeedbackKind.reveal);
-                          fx.startMusic();
-                        },
-                        child: Padding(
-                          padding: const EdgeInsets.all(14),
-                          child: Text(tx('게임 시작', 'ゲーム開始', 'Start game')),
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
+                )
+              : result != null
+              ? resultView(result!)
+              : Listener(
+                  onPointerDown: (_) => fx.emit(FeedbackKind.tap),
+                  child: game(),
                 ),
-              )
-            : result != null
-            ? resultView(result!)
-            : game(),
+        ),
       ),
     );
   }
@@ -145,14 +156,9 @@ class _GameScreenState extends State<GameScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: 20),
-        Text(
-          r.skipped
-              ? '⏭️'
-              : r.winners.isEmpty
-              ? '✨'
-              : '🏆',
-          style: const TextStyle(fontSize: 92),
-          textAlign: TextAlign.center,
+        PartyEntrance(
+          enabled: !fx.settings.reduced.value,
+          child: const PartyArt(id: 0, height: 160),
         ),
         Text(
           r.skipped

@@ -1,16 +1,20 @@
 import 'dart:async';
+
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
+
 import 'core/ads.dart';
 import 'core/l10n.dart';
 import 'core/services.dart';
 import 'domain/catalog.dart';
 import 'domain/game.dart';
 import 'features/session.dart';
+import 'ui/party_art.dart';
+import 'ui/party_effects.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -106,13 +110,6 @@ class _HomeScreenState extends State<HomeScreen> {
     tx('심리・추리', '心理・推理', 'Social deduction'),
     tx('대화・협동', '会話・協力', 'Conversation'),
   ];
-  final colors = [
-    const Color(0xffD6FF54),
-    const Color(0xff8FD8FF),
-    const Color(0xffFFC176),
-    const Color(0xffD6ABFF),
-    const Color(0xffFFA5CF),
-  ];
   void setup(PlayMode m, {GameDef? game}) =>
       Get.to(() => SetupScreen(mode: m, game: game));
   @override
@@ -155,7 +152,15 @@ class _HomeScreenState extends State<HomeScreen> {
             Expanded(
               child: IndexedStack(
                 index: tab,
-                children: [home(), catalog(), history(), settingsPage()],
+                children: [
+                  home(),
+                  catalog(),
+                  history(),
+                  FeedbackSurface(
+                    service: Get.find<FeedbackService>(),
+                    child: settingsPage(),
+                  ),
+                ],
               ),
             ),
             if (tab <= 1)
@@ -225,13 +230,21 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
             const SizedBox(height: 14),
-            Text(
-              tx('오늘은\n뭐 하고 놀까?', '今日は\n何して遊ぶ？', 'What shall\nwe play?'),
-              style: const TextStyle(
-                fontSize: 39,
-                height: 1.05,
-                fontWeight: FontWeight.w900,
-              ),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    tx('오늘은\n뭐 하고 놀까?', '今日は\n何して遊ぶ？', 'What shall\nwe play?'),
+                    style: const TextStyle(
+                      fontSize: 30,
+                      height: 1.1,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                const PartyArt(id: 0, height: 108, width: 105),
+              ],
             ),
             const SizedBox(height: 14),
             Text(
@@ -265,12 +278,12 @@ class _HomeScreenState extends State<HomeScreen> {
         childAspectRatio: 1.24,
         children: [
           for (final e in [
-            (PlayMode.party, '🎉'),
-            (PlayMode.tournament, '🏆'),
-            (PlayMode.teams, '⚔️'),
-            (PlayMode.couple, '🤝'),
-            (PlayMode.custom, '🧩'),
-            (PlayMode.single, '🎮'),
+            (PlayMode.party, 0),
+            (PlayMode.tournament, 13),
+            (PlayMode.teams, 24),
+            (PlayMode.couple, 47),
+            (PlayMode.custom, 15),
+            (PlayMode.single, 21),
           ])
             InkWell(
               borderRadius: BorderRadius.circular(20),
@@ -288,7 +301,13 @@ class _HomeScreenState extends State<HomeScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(e.$2, style: const TextStyle(fontSize: 32)),
+                    PartyArt(
+                      id: e.$2,
+                      width: 58,
+                      height: 48,
+                      compact: true,
+                      radius: 11,
+                    ),
                     Text(
                       modeName(e.$1),
                       style: const TextStyle(
@@ -307,13 +326,11 @@ class _HomeScreenState extends State<HomeScreen> {
       for (int i = 0; i < 5; i++)
         Card(
           child: ListTile(
-            leading: CircleAvatar(
-              backgroundColor: colors[i],
-              foregroundColor: Colors.black,
-              child: Text(
-                '${i + 1}',
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
+            leading: PartyArt(
+              id: i * 10 + 1,
+              width: 52,
+              height: 52,
+              compact: true,
             ),
             title: Text(
               categories[i],
@@ -398,23 +415,21 @@ class _HomeScreenState extends State<HomeScreen> {
                     horizontal: 12,
                     vertical: 7,
                   ),
-                  leading: Container(
-                    width: 50,
-                    height: 55,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: colors[g.category].withValues(alpha: .13),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Text(g.icon, style: const TextStyle(fontSize: 29)),
+                  leading: PartyArt(
+                    id: g.id,
+                    width: 60,
+                    height: 60,
+                    compact: true,
+                    radius: 12,
                   ),
                   title: Text(
                     g.name,
                     style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                   subtitle: Text(
-                    '${g.minPlayers}–10 ${tx('명', '人', 'players')} · ${g.assisted ? tx('함께 판정', 'みんなで判定', 'Group judge') : tx('자동 판정', '自動判定', 'Auto result')}',
-                    maxLines: 1,
+                    '${g.minPlayers}–10 ${tx('명', '人', 'players')} · ${g.rules}',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                   ),
                   trailing: IconButton(
                     icon: Icon(
@@ -560,10 +575,94 @@ class _HomeScreenState extends State<HomeScreen> {
           value: settings.reduced.value,
           onChanged: (v) => settings.toggle('reduced', settings.reduced, v),
         ),
-        FilledButton.tonal(
-          onPressed: () =>
-              Get.find<FeedbackService>().emit(FeedbackKind.celebration),
-          child: Text(tx('연출 테스트', '演出テスト', 'Preview feedback')),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(15),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  tx('기기 연출 테스트', '端末の演出テスト', 'Device feedback test'),
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  tx(
+                    '기기 음량과 시스템 햅틱 설정도 확인하세요. iOS는 효과음을 켜면 무음 모드에서도 소리가 날 수 있어요.',
+                    '端末の音量と触覚設定も確認してください。iOSでは効果音がオンなら消音中も鳴る場合があります。',
+                    'Check device volume and system haptics. Enabled sound effects may play in iOS silent mode.',
+                  ),
+                  style: const TextStyle(color: Colors.white70),
+                ),
+                const SizedBox(height: 12),
+                FilledButton.tonalIcon(
+                  onPressed: settings.haptic.value
+                      ? () async {
+                          final ok = await Get.find<FeedbackService>()
+                              .previewHaptic();
+                          if (mounted)
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  ok
+                                      ? tx(
+                                          '햅틱 재생 요청 완료',
+                                          '触覚の再生要求完了',
+                                          'Haptic requested',
+                                        )
+                                      : tx(
+                                          '햅틱 엔진을 확인하세요',
+                                          '触覚エンジンを確認',
+                                          'Check haptic engine',
+                                        ),
+                                ),
+                              ),
+                            );
+                        }
+                      : null,
+                  icon: const Icon(Icons.vibration),
+                  label: Text(tx('햅틱 테스트', '触覚テスト', 'Test haptics')),
+                ),
+                FilledButton.tonalIcon(
+                  onPressed: settings.sfx.value
+                      ? () async {
+                          final ok = await Get.find<FeedbackService>()
+                              .previewSound();
+                          if (mounted)
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  ok
+                                      ? tx(
+                                          '효과음 재생 요청 완료',
+                                          '効果音の再生要求完了',
+                                          'Sound requested',
+                                        )
+                                      : tx(
+                                          '효과음 엔진을 확인하세요',
+                                          '効果音エンジンを確認',
+                                          'Check sound engine',
+                                        ),
+                                ),
+                              ),
+                            );
+                        }
+                      : null,
+                  icon: const Icon(Icons.volume_up),
+                  label: Text(tx('효과음 테스트', '効果音テスト', 'Test sound')),
+                ),
+                FilledButton.tonal(
+                  onPressed: () => Get.find<FeedbackService>().emit(
+                    FeedbackKind.celebration,
+                  ),
+                  child: Text(tx('전체 연출 테스트', '演出テスト', 'Preview feedback')),
+                ),
+              ],
+            ),
+          ),
         ),
         heading(tx('정보', '情報', 'About')),
         ListTile(
@@ -581,7 +680,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
         const ListTile(
-          title: Text('ZZAN · 1.0.0'),
+          title: Text('ZZAN · 1.1.0'),
           subtitle: Text('50 games · No account · Offline first'),
         ),
         ListTile(
@@ -589,7 +688,7 @@ class _HomeScreenState extends State<HomeScreen> {
           onTap: () => showLicensePage(
             context: context,
             applicationName: 'ZZAN',
-            applicationVersion: '1.0.0',
+            applicationVersion: '1.1.0',
           ),
         ),
       ],

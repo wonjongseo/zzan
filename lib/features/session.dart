@@ -1,13 +1,17 @@
 import 'dart:math';
+
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+
 import '../core/ads.dart';
 import '../core/l10n.dart';
 import '../core/services.dart';
 import '../domain/catalog.dart';
 import '../domain/game.dart';
 import '../games/game_screen.dart';
+import '../ui/party_art.dart';
+import '../ui/game_guide_view.dart';
 
 enum PlayMode { single, random, party, tournament, teams, couple, custom }
 
@@ -134,11 +138,19 @@ class _SetupScreenState extends State<SetupScreen> {
               style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w900),
             ),
             const SizedBox(height: 10),
-            if (widget.game != null)
+            if (widget.game != null) ...[
+              PartyArt(id: widget.game!.id, height: 128),
+              const SizedBox(height: 10),
               Text(
                 widget.game!.rules,
                 style: const TextStyle(color: Colors.white70),
               ),
+              OutlinedButton.icon(
+                onPressed: () => openGameGuide(context, widget.game!),
+                icon: const Icon(Icons.menu_book),
+                label: Text(tx('게임 설명', 'ゲーム説明', 'How to play')),
+              ),
+            ],
             if (widget.mode != PlayMode.couple)
               Row(
                 children: [
@@ -223,7 +235,12 @@ class _SetupScreenState extends State<SetupScreen> {
               ),
               for (final g in games.where((g) => g.supports(count)))
                 CheckboxListTile(
-                  secondary: Text(g.icon, style: const TextStyle(fontSize: 24)),
+                  secondary: PartyArt(
+                    id: g.id,
+                    height: 46,
+                    width: 46,
+                    compact: true,
+                  ),
                   title: Text(g.name),
                   value: selected.contains(g.id),
                   onChanged: (v) => setState(
@@ -357,7 +374,7 @@ class _SessionScreenState extends State<SessionScreen> {
               style: const TextStyle(fontSize: 50, fontWeight: FontWeight.w900),
             ),
             if (!done) ...[
-              Text(game.icon, style: const TextStyle(fontSize: 76)),
+              PartyArt(id: game.id, height: 144),
               Text(
                 game.name,
                 style: const TextStyle(

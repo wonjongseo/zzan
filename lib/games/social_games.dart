@@ -1,8 +1,10 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+
 import '../core/l10n.dart';
 import '../domain/game.dart';
 import 'game_base.dart';
+import '../ui/party_effects.dart';
 
 class SocialGame extends StatefulWidget {
   const SocialGame(this.context, {super.key});
@@ -102,15 +104,20 @@ class _SocialGameState extends GameState<SocialGame> {
   }
 
   Widget secretCard(String text, {Widget? extra, VoidCallback? done}) => visible
-      ? card(
-          Column(
-            children: [
-              heading(text),
-              if (extra != null) ...[const SizedBox(height: 14), extra],
-              const SizedBox(height: 20),
-              if (done != null)
-                action(tx('숨기고 다음', '隠して次へ', 'Hide and pass'), done),
-            ],
+      ? PartyEntrance(
+          token: (stage, turn),
+          flip: true,
+          enabled: !reduced,
+          child: card(
+            Column(
+              children: [
+                heading(text),
+                if (extra != null) ...[const SizedBox(height: 14), extra],
+                const SizedBox(height: 20),
+                if (done != null)
+                  action(tx('숨기고 다음', '隠して次へ', 'Hide and pass'), done),
+              ],
+            ),
           ),
         )
       : handoff(current.name, () => refresh(() => visible = true));
