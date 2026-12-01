@@ -1,6 +1,8 @@
 import 'dart:math';
+
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+
 import '../core/l10n.dart';
 import '../core/services.dart';
 import '../domain/game.dart';
@@ -410,6 +412,72 @@ class _ConversationGameState extends GameState<ConversationGame> {
           ],
         ]);
       case 48:
+        if (chain.length <= players.length && visible && chain.last is String) {
+          return arena(
+            header: heading(
+              chain.last as String,
+              detail: tx('손가락으로 그림을 그리세요', '指で絵を描こう', 'Draw with your finger'),
+            ),
+            board: LayoutBuilder(
+              builder: (_, box) {
+                Offset normalized(Offset p) => Offset(
+                  (p.dx / box.maxWidth).clamp(0.0, 1.0),
+                  (p.dy / box.maxHeight).clamp(0.0, 1.0),
+                );
+                return GestureDetector(
+                  key: const ValueKey('draw-relay-arena'),
+                  behavior: HitTestBehavior.opaque,
+                  onPanStart: (d) =>
+                      refresh(() => strokes.add([normalized(d.localPosition)])),
+                  onPanUpdate: (d) {
+                    if (strokes.isNotEmpty)
+                      refresh(
+                        () => strokes.last.add(normalized(d.localPosition)),
+                      );
+                  },
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(18),
+                    child: ColoredBox(
+                      color: Colors.white,
+                      child: CustomPaint(
+                        painter: StrokePainter(strokes),
+                        size: Size.infinite,
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+            footer: Row(
+              children: [
+                Expanded(
+                  child: TextButton(
+                    onPressed: () => refresh(strokes.clear),
+                    child: Text(tx('지우기', '消す', 'Clear')),
+                  ),
+                ),
+                Expanded(
+                  child: action(
+                    tx('그림 전달', '絵を渡す', 'Pass drawing'),
+                    strokes.isEmpty
+                        ? null
+                        : () {
+                            refresh(() {
+                              chain.add(
+                                strokes
+                                    .map((s) => List<Offset>.from(s))
+                                    .toList(),
+                              );
+                              strokes.clear();
+                              visible = false;
+                            });
+                          },
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
         return layout([
           heading(
             tx('그림 전달', 'お絵描き伝言', 'Draw relay'),
@@ -421,54 +489,7 @@ class _ConversationGameState extends GameState<ConversationGame> {
                 players[chain.length - 1].name,
                 () => refresh(() => visible = true),
               )
-            else if (chain.last is String) ...[
-              heading(chain.last as String),
-              GestureDetector(
-                onPanStart: (d) =>
-                    refresh(() => strokes.add([d.localPosition])),
-                onPanUpdate: (d) =>
-                    refresh(() => strokes.last.add(d.localPosition)),
-                child: Container(
-                  height: 270,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(18),
-                  ),
-                  child: CustomPaint(
-                    painter: StrokePainter(strokes),
-                    size: Size.infinite,
-                  ),
-                ),
-              ),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextButton(
-                      onPressed: () => refresh(strokes.clear),
-                      child: Text(tx('지우기', '消す', 'Clear')),
-                    ),
-                  ),
-                  Expanded(
-                    child: action(
-                      tx('그림 전달', '絵を渡す', 'Pass drawing'),
-                      strokes.isEmpty
-                          ? null
-                          : () {
-                              refresh(() {
-                                chain.add(
-                                  strokes
-                                      .map((s) => List<Offset>.from(s))
-                                      .toList(),
-                                );
-                                strokes.clear();
-                                visible = false;
-                              });
-                            },
-                    ),
-                  ),
-                ],
-              ),
-            ] else ...[
+            else ...[
               Container(
                 color: Colors.white,
                 height: 270,
@@ -529,9 +550,10 @@ class StrokePainter extends CustomPainter {
       ..strokeWidth = 5
       ..strokeCap = StrokeCap.round;
     for (final s in strokes) {
-      if (s.isNotEmpty) canvas.drawCircle(s.first, 2.5, p);
+      Offset point(Offset q) => Offset(q.dx * size.width, q.dy * size.height);
+      if (s.isNotEmpty) canvas.drawCircle(point(s.first), 2.5, p);
       for (int i = 1; i < s.length; i++) {
-        canvas.drawLine(s[i - 1], s[i], p);
+        canvas.drawLine(point(s[i - 1]), point(s[i]), p);
       }
     }
   }

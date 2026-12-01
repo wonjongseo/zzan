@@ -10,6 +10,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import 'core/ads.dart';
 import 'core/l10n.dart';
 import 'core/services.dart';
+import 'core/audio_palette.dart';
 import 'domain/catalog.dart';
 import 'domain/game.dart';
 import 'features/session.dart';
@@ -110,8 +111,16 @@ class _HomeScreenState extends State<HomeScreen> {
     tx('심리・추리', '心理・推理', 'Social deduction'),
     tx('대화・협동', '会話・協力', 'Conversation'),
   ];
-  void setup(PlayMode m, {GameDef? game}) =>
-      Get.to(() => SetupScreen(mode: m, game: game));
+  void setup(PlayMode m, {GameDef? game}) {
+    Get.find<FeedbackService>().stopMusicPreview();
+    Get.to(() => SetupScreen(mode: m, game: game));
+  }
+
+  void selectTab(int index) {
+    if (index != 3) Get.find<FeedbackService>().stopMusicPreview();
+    setState(() => tab = index);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -174,7 +183,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: tab,
-        onDestinationSelected: (i) => setState(() => tab = i),
+        onDestinationSelected: selectTab,
         destinations: [
           NavigationDestination(
             icon: const Icon(Icons.home_outlined),
@@ -570,6 +579,52 @@ class _HomeScreenState extends State<HomeScreen> {
             onChanged: (v) =>
                 settings.slider('musicVolume', settings.musicVolume, v),
           ),
+        if (settings.bgm.value) ...[
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            child: DropdownButton<String>(
+              isExpanded: true,
+              value: settings.musicTheme.value,
+              onChanged: (v) {
+                if (v != null) settings.setMusicTheme(v);
+              },
+              items: [
+                DropdownMenuItem(
+                  value: 'auto',
+                  child: Text(tx('자동 · 게임별 음악', '自動・ゲーム別', 'Auto · by game')),
+                ),
+                for (final theme in musicThemes)
+                  DropdownMenuItem(
+                    value: theme,
+                    child: Text(switch (theme) {
+                      'retro' => tx('레트로 펀', 'レトロ', 'Retro fun'),
+                      'arcade' => tx('아케이드 러시', 'アーケード', 'Arcade rush'),
+                      'groove' => tx('파티 그루브', 'パーティー', 'Party groove'),
+                      'mystery' => tx('미스터리', 'ミステリー', 'Mystery'),
+                      _ => tx('칠 라운지', 'チルラウンジ', 'Chill lounge'),
+                    }),
+                  ),
+              ],
+            ),
+          ),
+          OutlinedButton.icon(
+            onPressed: () async {
+              final ok = await Get.find<FeedbackService>().previewMusic();
+              if (!ok && mounted)
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      tx('음악 재생을 확인하세요', '音楽再生を確認', 'Check music playback'),
+                    ),
+                  ),
+                );
+            },
+            icon: const Icon(Icons.music_note),
+            label: Text(
+              tx('BGM 미리듣기 (6초)', 'BGM試聴 (6秒)', 'Preview music (6 sec)'),
+            ),
+          ),
+        ],
         SwitchListTile(
           title: Text(tx('동작 감소', '動きを減らす', 'Reduce motion')),
           value: settings.reduced.value,
@@ -652,7 +707,9 @@ class _HomeScreenState extends State<HomeScreen> {
                         }
                       : null,
                   icon: const Icon(Icons.volume_up),
-                  label: Text(tx('효과음 테스트', '効果音テスト', 'Test sound')),
+                  label: Text(
+                    tx('다양한 효과음 테스트', '効果音テスト', 'Test different sounds'),
+                  ),
                 ),
                 FilledButton.tonal(
                   onPressed: () => Get.find<FeedbackService>().emit(
@@ -680,7 +737,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
         const ListTile(
-          title: Text('ZZAN · 1.1.0'),
+          title: Text('ZZAN · 1.2.0'),
           subtitle: Text('50 games · No account · Offline first'),
         ),
         ListTile(
@@ -688,7 +745,7 @@ class _HomeScreenState extends State<HomeScreen> {
           onTap: () => showLicensePage(
             context: context,
             applicationName: 'ZZAN',
-            applicationVersion: '1.1.0',
+            applicationVersion: '1.2.0',
           ),
         ),
       ],

@@ -35,6 +35,7 @@ class _GameScreenState extends State<GameScreen> {
   @override
   void initState() {
     super.initState();
+    fx.setGame(widget.game.id);
     fx.preload();
   }
 
@@ -45,7 +46,9 @@ class _GameScreenState extends State<GameScreen> {
     fx.stopMusic();
     if (!r.skipped) {
       fx.emit(
-        r.losers.isEmpty ? FeedbackKind.celebration : FeedbackKind.finish,
+        r.scores.isNotEmpty || r.losers.isEmpty
+            ? FeedbackKind.celebration
+            : FeedbackKind.finish,
       );
     }
   }
@@ -53,6 +56,7 @@ class _GameScreenState extends State<GameScreen> {
   @override
   void dispose() {
     fx.stop();
+    fx.setGame(0);
     super.dispose();
   }
 
@@ -141,10 +145,7 @@ class _GameScreenState extends State<GameScreen> {
                 )
               : result != null
               ? resultView(result!)
-              : Listener(
-                  onPointerDown: (_) => fx.emit(FeedbackKind.tap),
-                  child: game(),
-                ),
+              : game(),
         ),
       ),
     );

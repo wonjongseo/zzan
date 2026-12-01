@@ -1,5 +1,6 @@
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+
 import '../core/l10n.dart';
 import '../core/services.dart';
 import '../domain/game.dart';
@@ -79,8 +80,8 @@ class _ClassicGameState extends GameState<ClassicGame> {
     }, onTick: () => feedback.emit(FeedbackKind.tick));
   }
 
-  void correct() {
-    feedback.emit(FeedbackKind.correct);
+  void correct({String? cue}) {
+    feedback.emit(FeedbackKind.correct, cue: cue);
     refresh(() {
       turn = (turn + 1) % players.length;
       number++;
@@ -139,7 +140,7 @@ class _ClassicGameState extends GameState<ClassicGame> {
                     finish(GameResult(winners: players.map((p) => p.id)));
                     return;
                   }
-                  correct();
+                  correct(cue: c > 0 ? 'clap' : null);
                   clock(5, fail);
                 },
               ),

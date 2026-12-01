@@ -160,6 +160,31 @@ abstract class GameState<T extends StatefulWidget> extends State<T>
       ),
     ),
   );
+
+  /// Gesture games use an expanded board, never a competing scroll view.
+  Widget arena({
+    required Widget header,
+    required Widget board,
+    Widget? footer,
+  }) => guard(
+    Padding(
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          header,
+          const SizedBox(height: 10),
+          Expanded(child: board),
+          if (footer != null) ...[const SizedBox(height: 10), footer],
+        ],
+      ),
+    ),
+  );
+  Widget gestureHint(String text) => Text(
+    text,
+    textAlign: TextAlign.center,
+    style: const TextStyle(fontSize: 14, color: Colors.white70, height: 1.3),
+  );
   Widget heading(String text, {String? detail}) => Column(
     children: [
       PartyEntrance(
