@@ -1,0 +1,28 @@
+name: zzan
+description: ZZAN — Korean-inspired offline party games.
+publish_to: none
+version: 1.0.0+1
+environment:
+  sdk: '>=3.8.0 <4.0.0'
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  get: ^4.7.2
+  flame: ^1.30.1
+  shared_preferences: ^2.5.3
+  audioplayers: ^6.5.0
+  sensors_plus: ^6.1.2
+  google_mobile_ads: ^6.0.0
+  wakelock_plus: ^1.3.2
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  integration_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/audio/

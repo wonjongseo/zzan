@@ -1,0 +1,557 @@
+import 'dart:async';
+import 'dart:math';
+import 'package:flame/components.dart' hide Timer;
+import 'package:flame/events.dart';
+import 'package:flame/game.dart';
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
+import 'package:sensors_plus/sensors_plus.dart';
+import '../core/l10n.dart';
+import '../core/services.dart';
+import '../domain/game.dart';
+import 'game_base.dart';
+
+class SkillGame extends StatefulWidget {
+  const SkillGame(this.context, {super.key});
+  final GameContext context;
+  @override
+  State<SkillGame> createState() => _SkillGameState();
+}
+
+class _SkillGameState extends GameState<SkillGame> {
+  @override
+  GameContext get ctx => widget.context;
+  final scores = <int, num>{};
+  bool active = false, ready = false, showMemory = false, tilt = false;
+  int count = 0,
+      expected = 1,
+      ink = 0,
+      word = 0,
+      target = 0,
+      errors = 0,
+      sequenceIndex = 0,
+      lit = -1;
+  List<int> sequence = [], numbers = [];
+  bool sensorAvailable = true;
+  double ball = 0, stable = 0;
+  final watch = Stopwatch();
+  TargetFlame? flame;
+  final colorValues = [
+    Colors.redAccent,
+    Colors.blueAccent,
+    Colors.greenAccent,
+    Colors.amberAccent,
+  ];
+  List<String> get colorNames => [
+    tx('빨강', '赤', 'Red'),
+    tx('파랑', '青', 'Blue'),
+    tx('초록', '緑', 'Green'),
+    tx('노랑', '黄', 'Yellow'),
+  ];
+  @override
+  void initState() {
+    super.initState();
+    prepare();
+  }
+
+  void prepare() {
+    count = 0;
+    expected = 1;
+    errors = 0;
+    active = false;
+    ready = false;
+    sequenceIndex = 0;
+    lit = -1;
+    ball = 0;
+    stable = 0;
+    tilt = false;
+    showMemory = false;
+    numbers = List.generate(9, (i) => i + 1)..shuffle(rng);
+    sequence = List.generate(5, (_) => rng.nextInt(9));
+    ink = rng.nextInt(4);
+    word = rng.nextInt(4);
+    target = rng.nextInt(9);
+    flame = null;
+    watch.reset();
+  }
+
+  bool get fast => [11, 16, 18].contains(ctx.game.id);
+  void finishPlayer(num value) {
+    if (!active || ended) return;
+    clearTimers();
+    watch.stop();
+    for (final s in subscriptions) {
+      unawaited(s.cancel());
+    }
+    subscriptions.clear();
+    feedback.emit(FeedbackKind.correct);
+    scores[current.id] = value;
+    if (scores.length == players.length) {
+      finish(GameResult.ranked(scores, lowerWins: fast));
+      return;
+    }
+    refresh(() {
+      turn++;
+      prepare();
+    });
+  }
+
+  void newColor() {
+    ink = rng.nextInt(4);
+    word = rng.nextInt(4);
+  }
+
+  void start() {
+    refresh(() => active = true);
+    tap();
+    watch
+      ..reset()
+      ..start();
+    switch (ctx.game.id) {
+      case 11:
+        later(Duration(milliseconds: 1200 + rng.nextInt(2600)), () {
+          refresh(() => ready = true);
+          watch
+            ..reset()
+            ..start();
+          feedback.emit(FeedbackKind.reveal);
+        });
+        clock(10, () => finishPlayer(10000));
+        break;
+      case 12:
+        clock(5, () => finishPlayer(count));
+        break;
+      case 13:
+        refresh(
+          () => flame = TargetFlame(rng, () {
+            if (active && !ended) {
+              refresh(() => count++);
+              tap();
+            }
+          }),
+        );
+        clock(8, () => finishPlayer(count));
+        break;
+      case 14:
+        clock(12, () => finishPlayer(count));
+        break;
+      case 15:
+        refresh(() => showMemory = true);
+        showNext();
+        break;
+      case 16:
+        clock(20, () => finishPlayer(15000));
+        break;
+      case 17:
+        clock(6, () => finishPlayer(count));
+        if (tilt) {
+          try {
+            subscriptions.add(
+              accelerometerEventStream().listen(
+                (e) {
+                  if (!active || paused) return;
+                  final force = sqrt(e.x * e.x + e.y * e.y + e.z * e.z);
+                  if (force > 12 && watch.elapsedMilliseconds > 350) {
+                    watch
+                      ..reset()
+                      ..start();
+                    refresh(() => count++);
+                    tap();
+                  }
+                },
+                onError: (_) {
+                  refresh(() {
+                    sensorAvailable = false;
+                    tilt = false;
+                  });
+                },
+              ),
+            );
+          } catch (_) {
+            refresh(() {
+              sensorAvailable = false;
+              tilt = false;
+            });
+          }
+        }
+        break;
+      case 18:
+        clock(30, () => finishPlayer(30000 + errors * 1000));
+        break;
+      case 19:
+        clock(10, () => finishPlayer(max(0, count - errors * 2)));
+        timers.add(
+          Timer.periodic(const Duration(milliseconds: 500), (t) {
+            if (!mounted || !active || paused) return;
+            refresh(() => target = rng.nextInt(9));
+          }),
+        );
+        break;
+      case 20:
+        clock(8, () => finishPlayer(stable.round()));
+        timers.add(
+          Timer.periodic(const Duration(milliseconds: 100), (t) {
+            if (!active || paused) return;
+            refresh(() {
+              ball = (ball + (rng.nextDouble() - .5) * .15).clamp(-1, 1);
+              if (ball.abs() < .24) stable += 100;
+            });
+          }),
+        );
+        if (tilt) {
+          try {
+            subscriptions.add(
+              accelerometerEventStream().listen(
+                (e) {
+                  if (active && !paused) {
+                    refresh(() => ball = (e.x / 7).clamp(-1, 1));
+                  }
+                },
+                onError: (_) {
+                  refresh(() {
+                    tilt = false;
+                    sensorAvailable = false;
+                  });
+                },
+              ),
+            );
+          } catch (_) {
+            refresh(() {
+              tilt = false;
+              sensorAvailable = false;
+            });
+          }
+        }
+        break;
+    }
+  }
+
+  void showNext() {
+    if (sequenceIndex >= sequence.length) {
+      refresh(() {
+        showMemory = false;
+        sequenceIndex = 0;
+        lit = -1;
+      });
+      clock(15, () => finishPlayer(count));
+      return;
+    }
+    refresh(() => lit = sequence[sequenceIndex]);
+    feedback.emit(FeedbackKind.tick);
+    later(const Duration(milliseconds: 550), () {
+      refresh(() => lit = -1);
+      later(const Duration(milliseconds: 170), () {
+        sequenceIndex++;
+        showNext();
+      });
+    });
+  }
+
+  Widget tiles(int n, Widget Function(int) builder) => GridView.count(
+    crossAxisCount: 3,
+    shrinkWrap: true,
+    physics: const NeverScrollableScrollPhysics(),
+    mainAxisSpacing: 8,
+    crossAxisSpacing: 8,
+    children: List.generate(n, builder),
+  );
+  Widget tile(String label, VoidCallback? handler, {Color? color}) =>
+      FilledButton(
+        style: FilledButton.styleFrom(
+          backgroundColor: color ?? const Color(0xff30324d),
+          foregroundColor: Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+        ),
+        onPressed: handler,
+        child: Text(
+          label,
+          style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 22),
+        ),
+      );
+  @override
+  Widget build(BuildContext context) {
+    final id = ctx.game.id;
+    return layout([
+      currentPlayer(),
+      if (!active) ...[
+        heading(ctx.game.name, detail: ctx.game.rules),
+        if (scores.isNotEmpty)
+          card(
+            Column(
+              children: [
+                for (final p in players.where((p) => scores.containsKey(p.id)))
+                  Text('${p.name}: ${scores[p.id]}'),
+              ],
+            ),
+          ),
+        if ([17, 20].contains(id))
+          SwitchListTile(
+            title: Text(tx('센서 모드', 'センサー', 'Motion input')),
+            value: tilt,
+            onChanged: sensorAvailable ? (v) => refresh(() => tilt = v) : null,
+          ),
+        action(tx('시작', '開始', 'Start'), start),
+      ] else ...[
+        if (id != 16)
+          heading(
+            seconds > 0 ? '$seconds s' : '…',
+            detail: '${tx('점수', 'スコア', 'Score')} $count',
+          ),
+        switch (id) {
+          11 => SizedBox(
+            height: 280,
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: ready ? Colors.green : Colors.red.shade900,
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () =>
+                  finishPlayer(ready ? watch.elapsedMilliseconds : 10000),
+              child: Text(
+                ready ? tx('지금!', '今！', 'NOW!') : tx('기다려', '待って', 'WAIT'),
+                style: const TextStyle(
+                  fontSize: 35,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ),
+          12 => SizedBox(
+            height: 250,
+            child: FilledButton(
+              onPressed: () {
+                tap();
+                refresh(() => count++);
+              },
+              child: Text(
+                '$count\nTAP',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 42,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ),
+          13 => SizedBox(
+            height: 320,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(24),
+              child: GameWidget(game: flame!),
+            ),
+          ),
+          14 => Column(
+            children: [
+              Text(
+                colorNames[word],
+                style: TextStyle(
+                  fontSize: 44,
+                  fontWeight: FontWeight.w900,
+                  color: colorValues[ink],
+                ),
+              ),
+              const SizedBox(height: 20),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (int i = 0; i < 4; i++)
+                    FilledButton(
+                      onPressed: () {
+                        if (i == ink) {
+                          feedback.emit(FeedbackKind.correct);
+                          refresh(() => count++);
+                        } else {
+                          feedback.emit(FeedbackKind.wrong);
+                          refresh(() => count = max(0, count - 1));
+                        }
+                        refresh(newColor);
+                      },
+                      child: Text(colorNames[i]),
+                    ),
+                ],
+              ),
+            ],
+          ),
+          15 => Column(
+            children: [
+              Text(
+                showMemory
+                    ? tx('기억하세요', '覚えて', 'Memorize')
+                    : tx('순서대로 탭', '順番にタップ', 'Repeat the order'),
+              ),
+              const SizedBox(height: 12),
+              tiles(
+                9,
+                (i) => tile(
+                  '●',
+                  showMemory
+                      ? null
+                      : () {
+                          if (sequence[sequenceIndex] != i) {
+                            finishPlayer(count);
+                            return;
+                          }
+                          tap();
+                          refresh(() {
+                            count++;
+                            sequenceIndex++;
+                          });
+                          if (sequenceIndex == sequence.length) {
+                            finishPlayer(count);
+                          }
+                        },
+                  color: lit == i ? Colors.lightGreen : const Color(0xff30324d),
+                ),
+              ),
+            ],
+          ),
+          16 => Column(
+            children: [
+              heading(
+                '⏱️',
+                detail: tx('뇌 속으로 세어 보세요', '頭の中で数えよう', 'Count in your head'),
+              ),
+              const SizedBox(height: 28),
+              action(
+                tx('정지', '停止', 'STOP'),
+                () => finishPlayer((watch.elapsedMilliseconds - 5000).abs()),
+              ),
+            ],
+          ),
+          17 => Column(
+            children: [
+              heading(
+                '$count',
+                detail: tilt
+                    ? tx('작게 흔들기', '小さく振る', 'Small safe movements')
+                    : tx('터치 모드', 'タップモード', 'Tap mode'),
+              ),
+              if (!tilt)
+                action('TAP', () {
+                  tap();
+                  refresh(() => count++);
+                }),
+            ],
+          ),
+          18 => tiles(
+            9,
+            (i) => tile(
+              numbers[i] < expected ? '✓' : '${numbers[i]}',
+              numbers[i] < expected
+                  ? null
+                  : () {
+                      if (numbers[i] == expected) {
+                        tap();
+                        refresh(() => expected++);
+                        if (expected == 10) {
+                          finishPlayer(
+                            watch.elapsedMilliseconds + errors * 1000,
+                          );
+                        }
+                      } else {
+                        feedback.emit(FeedbackKind.wrong);
+                        refresh(() => errors++);
+                      }
+                    },
+            ),
+          ),
+          19 => tiles(
+            9,
+            (i) => tile(i == target ? '●' : '×', () {
+              if (i == target) {
+                tap();
+                refresh(() {
+                  count++;
+                  target = rng.nextInt(9);
+                });
+              } else {
+                feedback.emit(FeedbackKind.wrong);
+                refresh(() => errors++);
+              }
+            }, color: i == target ? Colors.green : Colors.red.shade800),
+          ),
+          _ => Column(
+            children: [
+              card(
+                LayoutBuilder(
+                  builder: (context, size) => SizedBox(
+                    height: 150,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        Container(
+                          width: 72,
+                          color: Colors.green.withValues(alpha: .2),
+                        ),
+                        Align(
+                          alignment: Alignment(ball, 0),
+                          child: const CircleAvatar(
+                            radius: 22,
+                            backgroundColor: Color(0xffD6FF54),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              Text('${stable.round()} ms'),
+              if (!tilt)
+                Slider(
+                  min: -1,
+                  max: 1,
+                  value: ball,
+                  onChanged: (v) => refresh(() => ball = v),
+                ),
+            ],
+          ),
+        },
+      ],
+    ]);
+  }
+}
+
+class TargetFlame extends FlameGame {
+  TargetFlame(this.random, this.onHit);
+  final Random random;
+  final VoidCallback onHit;
+  @override
+  Color backgroundColor() => const Color(0xff14162c);
+  @override
+  Future<void> onLoad() async {
+    await super.onLoad();
+    add(MovingTarget(random, onHit));
+  }
+}
+
+class MovingTarget extends CircleComponent
+    with TapCallbacks, HasGameReference<TargetFlame> {
+  MovingTarget(this.random, this.hit)
+    : super(
+        radius: 25,
+        anchor: Anchor.center,
+        paint: Paint()..color = const Color(0xffD6FF54),
+      );
+  final Random random;
+  final VoidCallback hit;
+  double time = 0;
+  @override
+  void update(double dt) {
+    super.update(dt);
+    time += dt;
+    final w = max(0.0, game.size.x - 60), h = max(0.0, game.size.y - 60);
+    position = Vector2(
+      30 + w * (.5 + .45 * sin(time * 2.9)),
+      30 + h * (.5 + .42 * cos(time * 2.2)),
+    );
+  }
+
+  @override
+  void onTapDown(TapDownEvent event) {
+    hit();
+    time += .7 + random.nextDouble();
+  }
+}

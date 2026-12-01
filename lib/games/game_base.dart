@@ -1,0 +1,251 @@
+import 'dart:async';
+import 'dart:math';
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+import '../core/services.dart';
+import '../core/l10n.dart';
+import '../domain/game.dart';
+
+class GameContext {
+  GameContext(this.game, this.players, this.onFinish, {Random? random})
+    : random = random ?? Random();
+  final GameDef game;
+  final List<Player> players;
+  final ValueChanged<GameResult> onFinish;
+  final Random random;
+}
+
+abstract class GameState<T extends StatefulWidget> extends State<T>
+    with WidgetsBindingObserver {
+  GameContext get ctx;
+  List<Player> get players => ctx.players;
+  Random get rng => ctx.random;
+  int turn = 0;
+  Player get current => players[turn % players.length];
+  final List<Timer> timers = [];
+  final List<StreamSubscription<dynamic>> subscriptions = [];
+  bool ended = false;
+  bool paused = false;
+  int seconds = 0;
+  FeedbackService get feedback => Get.find<FeedbackService>();
+  bool get reduced => Get.find<AppSettings>().reduced.value;
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  void later(Duration duration, VoidCallback action) {
+    timers.add(
+      Timer(duration, () {
+        if (mounted && !ended && !paused) action();
+      }),
+    );
+  }
+
+  void clock(int secs, VoidCallback onEnd, {VoidCallback? onTick}) {
+    seconds = secs;
+    timers.add(
+      Timer.periodic(const Duration(seconds: 1), (t) {
+        if (!mounted || ended) {
+          t.cancel();
+          return;
+        }
+        if (paused) return;
+        setState(() => seconds--);
+        onTick?.call();
+        if (seconds <= 0) {
+          t.cancel();
+          onEnd();
+        }
+      }),
+    );
+  }
+
+  void refresh(VoidCallback action) {
+    if (mounted && !ended) setState(action);
+  }
+
+  void clearTimers() {
+    for (final t in timers) {
+      t.cancel();
+    }
+    timers.clear();
+  }
+
+  void finish(GameResult result) {
+    if (ended || !mounted) return;
+    ended = true;
+    clearTimers();
+    for (final s in subscriptions) {
+      unawaited(s.cancel());
+    }
+    ctx.onFinish(result);
+  }
+
+  void tap() => feedback.emit(FeedbackKind.tap);
+  void next() {
+    tap();
+    refresh(() => turn = (turn + 1) % players.length);
+  }
+
+  void fail([int? id]) => finish(GameResult.loser(id ?? current.id, players));
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed && !ended && !paused && mounted) {
+      clearTimers();
+      for (final s in subscriptions) {
+        unawaited(s.cancel());
+      }
+      subscriptions.clear();
+      paused = true;
+      feedback.stop();
+      setState(() {});
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    clearTimers();
+    for (final s in subscriptions) {
+      unawaited(s.cancel());
+    }
+    super.dispose();
+  }
+
+  Widget guard(Widget body) => paused
+      ? Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.pause_circle_outline, size: 72),
+              Text(tx('게임이 일시 중지됐어요', 'ゲームを中断しました', 'Round paused')),
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: () => finish(
+                  GameResult(
+                    skipped: true,
+                    note: tx('중단', '中断', 'Interrupted'),
+                  ),
+                ),
+                child: Text(
+                  tx('라운드 종료 후 재시작', 'ラウンドを終了', 'End round and retry'),
+                ),
+              ),
+            ],
+          ),
+        )
+      : body;
+  Widget layout(List<Widget> children) => guard(
+    SingleChildScrollView(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ...children.expand((w) => [w, const SizedBox(height: 14)]),
+        ],
+      ),
+    ),
+  );
+  Widget heading(String text, {String? detail}) => Column(
+    children: [
+      Text(
+        text,
+        textAlign: TextAlign.center,
+        style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w900),
+      ),
+      if (detail != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Text(
+            detail,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Colors.white70, fontSize: 15),
+          ),
+        ),
+    ],
+  );
+  Widget card(Widget child, {Color? color}) => Material(
+    color: color ?? const Color(0xff202139),
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(24),
+      side: const BorderSide(color: Colors.white12),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: Padding(padding: const EdgeInsets.all(22), child: child),
+  );
+  Widget currentPlayer() => Row(
+    mainAxisAlignment: MainAxisAlignment.center,
+    children: [
+      CircleAvatar(
+        radius: 13,
+        backgroundColor: Color(current.color),
+        child: Text(
+          '${turn + 1}',
+          style: const TextStyle(fontSize: 12, color: Colors.black),
+        ),
+      ),
+      const SizedBox(width: 8),
+      Text(
+        current.name,
+        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+      ),
+    ],
+  );
+  Widget action(String title, VoidCallback? onTap, {Color? color}) => SizedBox(
+    height: 58,
+    child: FilledButton(
+      style: color == null
+          ? null
+          : FilledButton.styleFrom(
+              backgroundColor: color,
+              foregroundColor: Colors.white,
+            ),
+      onPressed: onTap,
+      child: Text(
+        title,
+        textAlign: TextAlign.center,
+        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+      ),
+    ),
+  );
+  Widget selectPlayers(
+    ValueChanged<Player> f, {
+    Iterable<Player>? candidates,
+  }) => Wrap(
+    spacing: 8,
+    runSpacing: 8,
+    alignment: WrapAlignment.center,
+    children: [
+      for (final p in candidates ?? players)
+        ActionChip(
+          backgroundColor: Color(p.color).withValues(alpha: .23),
+          onPressed: () => f(p),
+          label: Text(
+            p.name,
+            style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
+        ),
+    ],
+  );
+  Widget handoff(String name, VoidCallback reveal) => card(
+    Column(
+      children: [
+        const Icon(Icons.lock_outline, size: 48, color: Color(0xffD6FF54)),
+        const SizedBox(height: 12),
+        heading(
+          name,
+          detail: tx(
+            '다른 사람이 보지 않게 휴대폰을 전달하세요.',
+            '他の人に見えないように渡そう。',
+            'Pass the phone privately.',
+          ),
+        ),
+        const SizedBox(height: 16),
+        action(tx('준비 완료', '準備完了', 'Ready'), reveal),
+      ],
+    ),
+  );
+}

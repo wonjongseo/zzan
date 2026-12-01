@@ -1,0 +1,186 @@
+import 'dart:async';
+import 'dart:io';
+import 'package:flutter/foundation.dart';
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+import 'package:google_mobile_ads/google_mobile_ads.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class AdService extends GetxService {
+  static const testMode = bool.fromEnvironment(
+    'ADMOB_TEST_MODE',
+    defaultValue: !kReleaseMode,
+  );
+  static const liveMode = bool.fromEnvironment('ADMOB_LIVE_MODE');
+  static const androidBanner = String.fromEnvironment('ADMOB_ANDROID_BANNER');
+  static const iosBanner = String.fromEnvironment('ADMOB_IOS_BANNER');
+  static const androidInterstitial = String.fromEnvironment(
+    'ADMOB_ANDROID_INTERSTITIAL',
+  );
+  static const iosInterstitial = String.fromEnvironment(
+    'ADMOB_IOS_INTERSTITIAL',
+  );
+  final available = false.obs;
+  InterstitialAd? _interstitial;
+  bool _loading = false;
+  DateTime? _lastShown;
+  int _completed = 0;
+  final SharedPreferences prefs;
+  AdService(this.prefs) {
+    _completed = prefs.getInt('adSessions') ?? 0;
+    final stamp = prefs.getInt('lastAdTime');
+    if (stamp != null) _lastShown = DateTime.fromMillisecondsSinceEpoch(stamp);
+  }
+  bool get supported => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
+  String get bannerId => testMode
+      ? (Platform.isAndroid
+            ? 'ca-app-pub-3940256099942544/6300978111'
+            : 'ca-app-pub-3940256099942544/2934735716')
+      : (Platform.isAndroid ? androidBanner : iosBanner);
+  String get interstitialId => testMode
+      ? (Platform.isAndroid
+            ? 'ca-app-pub-3940256099942544/1033173712'
+            : 'ca-app-pub-3940256099942544/4411468910')
+      : (Platform.isAndroid ? androidInterstitial : iosInterstitial);
+  Future<void> initialize() async {
+    if (!supported || (!testMode && !liveMode)) return;
+    if (bannerId.isEmpty && interstitialId.isEmpty) return;
+    try {
+      if (!testMode) {
+        final c = Completer<void>();
+        ConsentInformation.instance.requestConsentInfoUpdate(
+          ConsentRequestParameters(),
+          () {
+            ConsentForm.loadAndShowConsentFormIfRequired((_) {
+              if (!c.isCompleted) c.complete();
+            });
+          },
+          (_) {
+            if (!c.isCompleted) c.complete();
+          },
+        );
+        await c.future.timeout(const Duration(seconds: 12), onTimeout: () {});
+        if (!await ConsentInformation.instance.canRequestAds()) return;
+      }
+      await MobileAds.instance.initialize();
+      available.value = true;
+      loadInterstitial();
+    } catch (_) {}
+  }
+
+  void loadInterstitial() {
+    if (!available.value ||
+        _loading ||
+        _interstitial != null ||
+        interstitialId.isEmpty) {
+      return;
+    }
+    _loading = true;
+    InterstitialAd.load(
+      adUnitId: interstitialId,
+      request: const AdRequest(),
+      adLoadCallback: InterstitialAdLoadCallback(
+        onAdLoaded: (ad) {
+          _loading = false;
+          _interstitial = ad;
+        },
+        onAdFailedToLoad: (_) {
+          _loading = false;
+        },
+      ),
+    );
+  }
+
+  Future<void> completedSession() async {
+    _completed++;
+    await prefs.setInt('adSessions', _completed);
+    if (_completed < 3 ||
+        (_lastShown != null &&
+            DateTime.now().difference(_lastShown!) <
+                const Duration(minutes: 10))) {
+      loadInterstitial();
+      return;
+    }
+    final ad = _interstitial;
+    if (ad == null) {
+      loadInterstitial();
+      return;
+    }
+    _interstitial = null;
+    final done = Completer<void>();
+    ad.fullScreenContentCallback = FullScreenContentCallback(
+      onAdDismissedFullScreenContent: (a) {
+        a.dispose();
+        if (!done.isCompleted) done.complete();
+        loadInterstitial();
+      },
+      onAdFailedToShowFullScreenContent: (a, e) {
+        a.dispose();
+        if (!done.isCompleted) done.complete();
+        loadInterstitial();
+      },
+    );
+    try {
+      _lastShown = DateTime.now();
+      await prefs.setInt('lastAdTime', _lastShown!.millisecondsSinceEpoch);
+      await ad.show();
+      await done.future;
+    } catch (_) {
+      ad.dispose();
+    }
+  }
+
+  Future<void> privacyOptions() async {
+    if (!supported || testMode) return;
+    try {
+      ConsentForm.showPrivacyOptionsForm((_) {});
+    } catch (_) {}
+  }
+}
+
+class SafeBanner extends StatefulWidget {
+  const SafeBanner({super.key});
+  @override
+  State<SafeBanner> createState() => _SafeBannerState();
+}
+
+class _SafeBannerState extends State<SafeBanner> {
+  BannerAd? ad;
+  bool loaded = false;
+  @override
+  void initState() {
+    super.initState();
+    final service = Get.find<AdService>();
+    if (!service.available.value || service.bannerId.isEmpty) return;
+    ad = BannerAd(
+      adUnitId: service.bannerId,
+      size: AdSize.banner,
+      request: const AdRequest(),
+      listener: BannerAdListener(
+        onAdLoaded: (_) {
+          if (mounted) setState(() => loaded = true);
+        },
+        onAdFailedToLoad: (a, e) {
+          a.dispose();
+          ad = null;
+        },
+      ),
+    )..load();
+  }
+
+  @override
+  void dispose() {
+    ad?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => loaded && ad != null
+      ? SizedBox(
+          width: ad!.size.width.toDouble(),
+          height: ad!.size.height.toDouble(),
+          child: AdWidget(ad: ad!),
+        )
+      : const SizedBox.shrink();
+}
