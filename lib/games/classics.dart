@@ -126,7 +126,7 @@ class _ClassicGameState extends GameState<ClassicGame> {
               clock(5, fail);
             })
           else ...[
-            LinearProgressIndicator(value: seconds / 5),
+            LinearProgressIndicator(value: seconds / (ctx.challenge ? 3 : 5)),
             for (final c in [0, 1, 2, 3])
               action(
                 c == 0 ? tx('숫자 말하기', '数字を言う', 'Say number') : '👏 × $c',

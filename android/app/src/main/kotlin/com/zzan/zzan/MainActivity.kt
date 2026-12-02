@@ -7,6 +7,8 @@ import android.media.SoundPool
 import android.os.Build
 import android.os.SystemClock
 import android.os.VibrationEffect
+import android.speech.tts.TextToSpeech
+import java.util.Locale
 import android.os.Vibrator
 import android.os.VibratorManager
 import io.flutter.FlutterInjector
@@ -33,6 +35,8 @@ class MainActivity : FlutterActivity() {
     private var musicPlayer: MediaPlayer? = null
     private var musicTrack: String? = null
     private var foreground = false
+    private var speech: TextToSpeech? = null
+    private var speechReady = false
 
     @Suppress("DEPRECATION")
     private val vibrator: Vibrator
@@ -44,11 +48,20 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        if (speech == null) {
+            speech = TextToSpeech(applicationContext) { status ->
+                speechReady = status == TextToSpeech.SUCCESS
+            }
+        }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.zzan/feedback")
             .setMethodCallHandler { call, result ->
                 try {
                     when (call.method) {
                         "prepare" -> { prepareSounds(); result.success(true) }
+                        "speak" -> result.success(speakTutorial(
+                            call.argument<String>("text") ?: "",
+                            call.argument<String>("locale") ?: "ko-KR"))
+                        "stopSpeech" -> { speech?.stop(); result.success(true) }
                         "stop" -> { stopFeedback(); result.success(true) }
                         "stopHaptics" -> { vibrator.cancel(); result.success(true) }
                         "stopSounds" -> { stopSounds(); result.success(true) }
@@ -170,7 +183,22 @@ class MainActivity : FlutterActivity() {
         loaded.clear()
     }
 
+    private fun speakTutorial(text: String, tag: String): Boolean {
+        val engine = speech ?: return false
+        if (!speechReady || !foreground || text.isBlank() || tag !in setOf("ko-KR", "ja-JP", "en-US")) return false
+        val lang = Locale.forLanguageTag(tag)
+        // Never select a cloud voice: tutorials must work offline.
+        val voice = engine.voices?.filter {
+            it.locale.language == lang.language && !it.isNetworkConnectionRequired &&
+                !(it.features?.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) ?: false)
+        }?.sortedByDescending { it.locale.country == lang.country }?.firstOrNull() ?: return false
+        if (engine.setVoice(voice) != TextToSpeech.SUCCESS) return false
+        engine.setSpeechRate(.95f)
+        return engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "tutorial") == TextToSpeech.SUCCESS
+    }
+
     private fun stopFeedback() {
+        speech?.stop()
         vibrator.cancel()
         stopSounds()
         musicPlayer?.release()
@@ -202,5 +230,5 @@ class MainActivity : FlutterActivity() {
 
     override fun onResume() { super.onResume(); foreground = true; prepareSounds() }
     override fun onPause() { foreground = false; stopFeedback(); super.onPause() }
-    override fun onDestroy() { stopFeedback(); super.onDestroy() }
+    override fun onDestroy() { stopFeedback(); speech?.shutdown(); speech = null; speechReady = false; super.onDestroy() }
 }

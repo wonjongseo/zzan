@@ -175,6 +175,14 @@ class FeedbackService extends GetxService with WidgetsBindingObserver {
     }
   }
 
+  Future<bool> speakTutorial(String text, String locale) => _foreground
+      ? _call('speak', {'text': text, 'locale': locale})
+      : Future.value(false);
+
+  Future<void> stopNarration() async {
+    await _call('stopSpeech');
+  }
+
   void setGame(int gameId) {
     _gameId = gameId;
     _occurrences.clear();
@@ -313,6 +321,7 @@ class FeedbackService extends GetxService with WidgetsBindingObserver {
   }
 
   Future<void> startMusic() async {
+    unawaited(stopNarration());
     _previewTimer?.cancel();
     _previewing = false;
     _musicRequested = true;

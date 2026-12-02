@@ -91,13 +91,34 @@ List<GameDef> chooseGames(
 
 class SessionScores {
   SessionScores(List<Player> players)
-    : scores = {for (final p in players) p.id: 0};
+    : scores = {for (final p in players) p.id: 0},
+      streaks = {for (final p in players) p.id: 0};
   final Map<int, int> scores;
+  final Map<int, int> streaks;
   final Set<int> _settled = {};
+  Set<int> lastStreak = {};
+  int? lastComeback;
+  int? _lastUniqueLeader;
+  int? get uniqueLeader {
+    if (scores.isEmpty) return null;
+    final best = scores.values.reduce((a,b) => a>b?a:b);
+    final leaders = scores.keys.where((id) => scores[id]==best).toList();
+    return leaders.length==1 ? leaders.single : null;
+  }
   bool settle(int round, GameResult result, Iterable<Player> participants) {
     if (!_settled.add(round)) return false;
+    lastStreak = {};
+    lastComeback = null;
     if (!result.skipped) {
+      final previousLeader = _lastUniqueLeader;
+      final previous = Map<int,int>.of(scores);
       for (final p in participants) {
+        // A skipped or purely conversational round does not break streaks.
+        if (result.winners.isNotEmpty || result.losers.isNotEmpty) {
+          final wins = result.winners.contains(p.id);
+          streaks[p.id] = wins ? (streaks[p.id] ?? 0) + 1 : 0;
+          if (wins && streaks[p.id]! >= 2) lastStreak.add(p.id);
+        }
         scores[p.id] =
             (scores[p.id] ?? 0) +
             (result.winners.contains(p.id)
@@ -106,6 +127,13 @@ class SessionScores {
                 ? 0
                 : 1);
       }
+      final leader = uniqueLeader;
+      if (leader != null && previousLeader != null && leader != previousLeader &&
+          result.winners.contains(leader) &&
+          (previous[leader] ?? 0) <= (previous[previousLeader] ?? 0)) {
+        lastComeback = leader;
+      }
+      if (leader != null) _lastUniqueLeader = leader;
     }
     return true;
   }

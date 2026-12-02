@@ -8,8 +8,7 @@ import '../core/l10n.dart';
 import '../core/services.dart';
 import '../domain/game.dart';
 import 'game_base.dart';
-import '../ui/party_art.dart';
-import '../ui/party_effects.dart';
+import '../ui/party_showpieces.dart';
 import '../ui/gesture_boards.dart';
 import '../domain/gesture_physics.dart';
 
@@ -78,7 +77,7 @@ class _RandomGameState extends GameState<RandomGame>
     secret = switch (ctx.game.id) {
       23 => rng.nextInt(16),
       26 => 1 + rng.nextInt(100),
-      30 => 65 + rng.nextInt(31),
+      30 => (ctx.challenge ? 50 : 65) + rng.nextInt(31),
       _ => rng.nextInt(players.length),
     };
     floor = rng.nextInt(players.length);
@@ -163,7 +162,7 @@ class _RandomGameState extends GameState<RandomGame>
 
   void flickCap(FlickInput input) {
     if (busy || paused || ended) return;
-    final result = CapShot.from(input);
+    final result = CapShot.from(input, challenge: ctx.challenge);
     if (result == null) {
       refresh(() => capAim = null);
       return;
@@ -180,8 +179,15 @@ class _RandomGameState extends GameState<RandomGame>
       milliseconds: reduced ? 80 : (420 + 450 * result.power).round(),
     );
     wheel.reset();
-    void listen() =>
-        refresh(() => capProgress = Curves.easeOutCubic.transform(wheel.value));
+    var nextBounce = 0;
+    void listen() {
+      final progress = Curves.easeOutCubic.transform(wheel.value);
+      while (nextBounce < result.bounces.length && progress >= result.bounces[nextBounce]) {
+        if (!paused && !ended) feedback.emit(FeedbackKind.impact, cue: 'land', gain: .65);
+        nextBounce++;
+      }
+      refresh(() => capProgress = progress);
+    }
     wheel.addListener(listen);
     wheel.forward().whenCompleteOrCancel(() {
       if (!mounted || ended) return;
@@ -356,11 +362,7 @@ class _RandomGameState extends GameState<RandomGame>
       case 22:
         return layout([
           currentPlayer(),
-          PartyEntrance(
-            token: heartBeat,
-            enabled: !reduced,
-            child: const PartyArt(id: 22, height: 180),
-          ),
+          BombStage(beat: heartBeat, active: started, reduced: reduced),
           heading(
             tx('폭탄 돌리기', '爆弾回し', 'Hot potato'),
             detail: started
@@ -576,12 +578,9 @@ class _RandomGameState extends GameState<RandomGame>
           }),
         ]);
       case 27:
-        final x = shot == null
-            ? CapShot.startX
-            : CapShot.startX + (shot!.x - CapShot.startX) * capProgress;
-        final y = shot == null
-            ? CapShot.startY
-            : CapShot.startY + (shot!.y - CapShot.startY) * capProgress;
+        final position = shot?.positionAt(capProgress);
+        final x = position?.x ?? CapShot.startX;
+        final y = position?.y ?? CapShot.startY;
         return arena(
           header: Column(
             children: [
@@ -613,6 +612,8 @@ class _RandomGameState extends GameState<RandomGame>
               progress: capProgress,
               aim: capAim,
               landed: capLanded,
+              shot: shot,
+              challenge: ctx.challenge,
             ),
           ),
           footer: gestureHint(
@@ -663,10 +664,13 @@ class _RandomGameState extends GameState<RandomGame>
                 child: Center(
                   child: Transform.translate(
                     offset: offset,
-                    child: Transform.rotate(
-                      angle: busy && !reduced
-                          ? (diceInput?.direction ?? 1) * t * pi * 5
-                          : 0,
+                    child: Transform(
+                      alignment: Alignment.center,
+                      transform: Matrix4.identity()
+                        ..setEntry(3, 2, .0018)
+                        ..rotateX(busy && !reduced ? sin(t*pi)*pi*1.4 : 0)
+                        ..rotateY(busy && !reduced ? sin(t*pi*2)*1.2 : 0)
+                        ..rotateZ(busy && !reduced ? (diceInput?.direction ?? 1)*t*pi*5 : 0),
                       child: DiceFace(
                         value: busy ? (t * 40).floor() % 14 + 1 : mission,
                       ),
@@ -732,6 +736,7 @@ class _RandomGameState extends GameState<RandomGame>
           board: PourCup(
             key: const ValueKey('pour-cup-arena'),
             water: water,
+            sunk: busy,
             enabled: !busy,
             reduced: reduced,
             onPour: () => feedback.emit(FeedbackKind.tick, cue: 'pour'),
@@ -760,6 +765,8 @@ class WheelPainter extends CustomPainter {
     final center = Offset(s.width / 2, s.height / 2),
         r = min(s.width, s.height) * .46,
         arc = 2 * pi / players.length;
+    c.drawCircle(center.translate(0, 5), r+4, Paint()..color=Colors.black54);
+    c.drawCircle(center, r+3, Paint()..color=const Color(0xffdce3f6));
     for (int i = 0; i < players.length; i++) {
       final a = angle + i * arc;
       c.drawArc(
@@ -767,7 +774,10 @@ class WheelPainter extends CustomPainter {
         a,
         arc,
         true,
-        Paint()..color = Color(players[i].color),
+        Paint()..shader = RadialGradient(
+          colors: [Color.lerp(Color(players[i].color), Colors.white, .35)!, Color(players[i].color), Color.lerp(Color(players[i].color), Colors.black, .18)!],
+          stops: const [0, .67, 1],
+        ).createShader(Rect.fromCircle(center: center, radius: r)),
       );
       final p = TextPainter(
         text: TextSpan(
@@ -785,7 +795,14 @@ class WheelPainter extends CustomPainter {
       final x = center + Offset(cos(a + arc / 2), sin(a + arc / 2)) * r * .65;
       p.paint(c, x - Offset(p.width / 2, p.height / 2));
     }
-    c.drawCircle(center, 13, Paint()..color = Colors.white);
+    for (var i=0;i<players.length*4;i++) {
+      final a=angle+i*2*pi/(players.length*4);
+      final p=center+Offset(cos(a),sin(a))*(r-4);
+      c.drawCircle(p,2.4,Paint()..color=Colors.black45);
+      c.drawCircle(p.translate(-.7,-.8),1.5,Paint()..color=Colors.white70);
+    }
+    c.drawCircle(center, 15, Paint()..color = const Color(0xff1c2034));
+    c.drawCircle(center, 10, Paint()..shader=const RadialGradient(colors:[Colors.white,Color(0xff9ea5c7)]).createShader(Rect.fromCircle(center:center,radius:10)));
   }
 
   @override

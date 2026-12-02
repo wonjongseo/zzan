@@ -5,6 +5,7 @@ import AVFoundation
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
+  private let narrator = AVSpeechSynthesizer()
   private var feedbackEngine: CHHapticEngine?
   private var feedbackPlayer: CHHapticPatternPlayer?
   private var effectPlayers: [String: [AVAudioPlayer]] = [:]
@@ -48,6 +49,13 @@ import AVFoundation
         let volume = Float(min(1, max(0, args["volume"] as? Double ?? 0.35)))
         let track = args["track"] as? String ?? "party_retro"
         result(self.music(enabled, volume: volume, track: track))
+      case "speak":
+        let locale = args["locale"] as? String ?? "ko-KR"
+        let text = args["text"] as? String ?? ""
+        result(self.speakTutorial(text, locale: locale))
+      case "stopSpeech":
+        self.narrator.stopSpeaking(at: .immediate)
+        result(true)
       case "stopSounds":
         self.stopSounds()
         result(true)
@@ -68,6 +76,17 @@ import AVFoundation
       self, selector: #selector(audioInterrupted(_:)),
       name: AVAudioSession.interruptionNotification, object: nil
     )
+  }
+
+  private func speakTutorial(_ text: String, locale: String) -> Bool {
+    guard ["ko-KR", "ja-JP", "en-US"].contains(locale), !text.isEmpty,
+          let voice = AVSpeechSynthesisVoice(language: locale), activateAudio() else { return false }
+    narrator.stopSpeaking(at: .immediate)
+    let utterance = AVSpeechUtterance(string: text)
+    utterance.voice = voice
+    utterance.rate = AVSpeechUtteranceDefaultSpeechRate
+    narrator.speak(utterance)
+    return true
   }
 
   private func prepareFeedback() {
@@ -156,6 +175,7 @@ import AVFoundation
   }
 
   @objc private func stopFeedback() {
+    narrator.stopSpeaking(at: .immediate)
     stopSounds()
     _ = music(false, volume: 0)
     stopHaptics()

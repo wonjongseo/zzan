@@ -104,25 +104,29 @@ class CapTrack extends StatelessWidget {
     required this.progress,
     this.aim,
     this.landed = false,
+    this.shot,
+    this.challenge = false,
   });
   final double x, y, progress;
   final FlickInput? aim;
-  final bool landed;
+  final bool landed, challenge;
+  final CapShot? shot;
   @override
   Widget build(BuildContext context) => ClipRRect(
     borderRadius: BorderRadius.circular(28),
     child: CustomPaint(
-      painter: _CapTrackPainter(x, y, progress, aim, landed),
+      painter: _CapTrackPainter(x, y, progress, aim, landed, shot, challenge),
       size: Size.infinite,
     ),
   );
 }
 
 class _CapTrackPainter extends CustomPainter {
-  _CapTrackPainter(this.x, this.y, this.progress, this.aim, this.landed);
+  _CapTrackPainter(this.x, this.y, this.progress, this.aim, this.landed, this.shot, this.challenge);
   final double x, y, progress;
   final FlickInput? aim;
-  final bool landed;
+  final bool landed, challenge;
+  final CapShot? shot;
   @override
   void paint(Canvas c, Size s) {
     if (s.isEmpty) return;
@@ -187,6 +191,12 @@ class _CapTrackPainter extends CustomPainter {
         ..color = Colors.white38
         ..strokeWidth = 2,
     );
+    if (challenge) {
+      final bumper=Rect.fromLTRB(s.width*.40,s.height*.44,s.width*.60,s.height*.48);
+      c.drawRRect(RRect.fromRectAndRadius(bumper.shift(const Offset(0,4)),const Radius.circular(8)),Paint()..color=Colors.black54);
+      c.drawRRect(RRect.fromRectAndRadius(bumper,const Radius.circular(8)),Paint()..color=const Color(0xffffb949));
+      c.drawLine(bumper.topLeft+const Offset(5,3),bumper.topRight+const Offset(-5,3),Paint()..color=Colors.white70..strokeWidth=2);
+    }
     if (aim != null) {
       final end = start + Offset(aim!.dx * s.width, aim!.dy * s.height);
       final preview = end - start;
@@ -201,7 +211,8 @@ class _CapTrackPainter extends CustomPainter {
     }
     if (progress > 0 && !landed) {
       for (int i = 1; i <= 5; i++) {
-        final trail = Offset.lerp(p, start, i * .085)!;
+        final past=shot?.positionAt((progress-i*.085).clamp(0.0,1.0).toDouble());
+        final trail = past==null?Offset.lerp(p,start,i*.085)!:Offset(past.x*s.width,past.y*s.height);
         c.drawCircle(
           trail,
           unit * .062 * (1 - i * .09),
@@ -256,7 +267,7 @@ class _CapTrackPainter extends CustomPainter {
       old.y != y ||
       old.progress != progress ||
       old.aim != aim ||
-      old.landed != landed;
+      old.landed != landed || old.shot != shot || old.challenge != challenge;
 }
 
 class BalanceTrack extends StatelessWidget {
@@ -358,9 +369,10 @@ class PourCup extends StatefulWidget {
     required this.onCommit,
     required this.onPour,
     required this.reduced,
+    this.sunk = false,
   });
   final double water;
-  final bool enabled, reduced;
+  final bool enabled, reduced, sunk;
   final ValueChanged<int> onCommit;
   final VoidCallback onPour;
   @override
@@ -440,7 +452,7 @@ class _PourCupState extends State<PourCup> {
                 ),
                 duration: Duration(milliseconds: widget.reduced ? 0 : 130),
                 builder: (_, level, __) =>
-                    CustomPaint(painter: _CupPainter(level, pointer != null)),
+                    CustomPaint(painter: _CupPainter(level, pointer != null, widget.sunk)),
               ),
               Positioned(
                 left: 12,
@@ -465,9 +477,9 @@ class _PourCupState extends State<PourCup> {
 }
 
 class _CupPainter extends CustomPainter {
-  _CupPainter(this.level, this.pouring);
+  _CupPainter(this.level, this.pouring, this.sunk);
   final double level;
-  final bool pouring;
+  final bool pouring, sunk;
   @override
   void paint(Canvas c, Size s) {
     final top = s.height * .25, bottom = s.height * .89;
@@ -487,9 +499,14 @@ class _CupPainter extends CustomPainter {
       Paint()..color = Colors.white.withValues(alpha: .055),
     );
     final surface = bottom - (bottom - top) * level / 100;
-    final liquid = Rect.fromLTRB(left, surface, right, bottom);
-    c.drawRect(
-      liquid,
+    final liquid = Rect.fromLTRB(left, surface, right, math.max(bottom,surface+1));
+    final wave= (pouring || sunk) ? math.sin(level*.65)*7 : 0.0;
+    final waterPath=Path()..moveTo(left,surface)
+      ..quadraticBezierTo(cx-w*.25,surface+wave,cx,surface)
+      ..quadraticBezierTo(cx+w*.25,surface-wave,right,surface)
+      ..lineTo(right,bottom)..lineTo(left,bottom)..close();
+    c.drawPath(
+      waterPath,
       Paint()
         ..shader = const LinearGradient(
           begin: Alignment.topCenter,
@@ -518,6 +535,13 @@ class _CupPainter extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2,
     );
+    if (sunk) {
+      for (var i=0;i<12;i++) {
+        final a=i*math.pi/6;
+        final p=Offset(cx+math.cos(a)*(w*.34+level*.10),surface-22+math.sin(a)*24);
+        c.drawOval(Rect.fromCenter(center:p,width:5+i%3*2,height:9),Paint()..color=const Color(0xff72dfef));
+      }
+    }
     if (pouring) {
       c.drawLine(
         Offset(cx, top * .44),
@@ -547,7 +571,7 @@ class _CupPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _CupPainter old) =>
-      old.level != level || old.pouring != pouring;
+      old.level != level || old.pouring != pouring || old.sunk != sunk;
 }
 
 /// Stylized original fourteen-sided die with changing face value.

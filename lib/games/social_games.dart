@@ -1,3 +1,4 @@
+import '../ui/party_showpieces.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 
@@ -111,6 +112,11 @@ class _SocialGameState extends GameState<SocialGame> {
           child: card(
             Column(
               children: [
+                PlayerAvatar(player: current, size: 66),
+                const SizedBox(height: 10),
+                Text(tx('나만 보는 비밀 카드','自分だけの秘密カード','Your private card'),
+                  style: const TextStyle(color: Colors.white54,fontWeight: FontWeight.bold)),
+                const SizedBox(height: 8),
                 heading(text),
                 if (extra != null) ...[const SizedBox(height: 14), extra],
                 const SizedBox(height: 20),

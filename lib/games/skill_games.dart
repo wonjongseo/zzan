@@ -75,7 +75,7 @@ class _SkillGameState extends GameState<SkillGame> {
     tilt = false;
     showMemory = false;
     numbers = List.generate(9, (i) => i + 1)..shuffle(rng);
-    sequence = List.generate(5, (_) => rng.nextInt(9));
+    sequence = List.generate(ctx.challenge ? 7 : 5, (_) => rng.nextInt(9));
     ink = rng.nextInt(4);
     word = rng.nextInt(4);
     target = rng.nextInt(9);
@@ -127,7 +127,7 @@ class _SkillGameState extends GameState<SkillGame> {
         clock(10, () => finishPlayer(10000));
         break;
       case 12:
-        clock(5, () => finishPlayer(count));
+        clock(ctx.challenge ? 3 : 5, () => finishPlayer(count));
         break;
       case 13:
         refresh(
@@ -136,12 +136,12 @@ class _SkillGameState extends GameState<SkillGame> {
               refresh(() => count++);
               feedback.emit(FeedbackKind.impact, cue: 'hit');
             }
-          }),
+          }, challenge: ctx.challenge),
         );
         clock(8, () => finishPlayer(count));
         break;
       case 14:
-        clock(12, () => finishPlayer(count));
+        clock(ctx.challenge ? 8 : 12, () => finishPlayer(count));
         break;
       case 15:
         refresh(() => showMemory = true);
@@ -151,7 +151,7 @@ class _SkillGameState extends GameState<SkillGame> {
         clock(20, () => finishPlayer(15000));
         break;
       case 17:
-        clock(6, () => finishPlayer(count));
+        clock(ctx.challenge ? 4 : 6, () => finishPlayer(count));
         if (tilt) {
           try {
             subscriptions.add(
@@ -184,12 +184,12 @@ class _SkillGameState extends GameState<SkillGame> {
         }
         break;
       case 18:
-        clock(30, () => finishPlayer(30000 + errors * 1000));
+        clock(ctx.challenge ? 20 : 30, () => finishPlayer((ctx.challenge ? 20000 : 30000) + errors * 1000));
         break;
       case 19:
         clock(10, () => finishPlayer(max(0, count - errors * 2)));
         timers.add(
-          Timer.periodic(const Duration(milliseconds: 500), (t) {
+          Timer.periodic(Duration(milliseconds: ctx.challenge ? 320 : 500), (t) {
             if (!mounted || !active || paused) return;
             refresh(() => target = rng.nextInt(9));
           }),
@@ -202,12 +202,12 @@ class _SkillGameState extends GameState<SkillGame> {
             if (!active || paused) return;
             refresh(() {
               if (!tilt) {
-                drift = (drift + (rng.nextDouble() - .5) * .14).clamp(
+                drift = (drift + (rng.nextDouble() - .5) * (ctx.challenge ? .23 : .14)).clamp(
                   -.19,
                   .19,
                 );
                 // Sustained unstable motion, not a slider whose center always wins.
-                ball = (ball + drift + (rng.nextDouble() - .5) * .045).clamp(
+                ball = (ball + drift + (rng.nextDouble() - .5) * (ctx.challenge ? .08 : .045)).clamp(
                   -1,
                   1,
                 );
@@ -251,7 +251,7 @@ class _SkillGameState extends GameState<SkillGame> {
         sequenceIndex = 0;
         lit = -1;
       });
-      clock(15, () => finishPlayer(count));
+      clock(ctx.challenge ? 12 : 15, () => finishPlayer(count));
       return;
     }
     refresh(() => lit = sequence[sequenceIndex]);
@@ -614,7 +614,8 @@ class _SkillGameState extends GameState<SkillGame> {
 }
 
 class TargetFlame extends FlameGame {
-  TargetFlame(this.random, this.onHit);
+  TargetFlame(this.random, this.onHit, {this.challenge = false});
+  final bool challenge;
   final Random random;
   final VoidCallback onHit;
   @override
@@ -622,25 +623,26 @@ class TargetFlame extends FlameGame {
   @override
   Future<void> onLoad() async {
     await super.onLoad();
-    add(MovingTarget(random, onHit));
+    add(MovingTarget(random, onHit, challenge: challenge));
   }
 }
 
 class MovingTarget extends CircleComponent
     with TapCallbacks, HasGameReference<TargetFlame> {
-  MovingTarget(this.random, this.hit)
+  MovingTarget(this.random, this.hit, {this.challenge = false})
     : super(
-        radius: 25,
+        radius: challenge ? 19 : 25,
         anchor: Anchor.center,
         paint: Paint()..color = const Color(0xffD6FF54),
       );
   final Random random;
   final VoidCallback hit;
+  final bool challenge;
   double time = 0;
   @override
   void update(double dt) {
     super.update(dt);
-    time += dt;
+    time += dt * (challenge ? 1.5 : 1);
     final w = max(0.0, game.size.x - 60), h = max(0.0, game.size.y - 60);
     position = Vector2(
       30 + w * (.5 + .45 * sin(time * 2.9)),

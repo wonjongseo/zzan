@@ -25,7 +25,21 @@ class FlickInput {
 }
 
 class CapShot {
-  const CapShot(this.x, this.y, this.power);
+  const CapShot(this.x, this.y, this.power, {this.path = const [], this.bounces = const []});
+  final List<double> bounces;
+  final List<({double x, double y})> path;
+
+  /// The same sampled trajectory drives motion, trail and final scoring.
+  ({double x, double y}) positionAt(double progress) {
+    final t = progress.clamp(0.0, 1.0).toDouble();
+    if (path.isEmpty) {
+      return (x: startX + (x-startX)*t, y: startY + (y-startY)*t);
+    }
+    final index = t * (path.length - 1);
+    final a = path[index.floor()], b = path[index.ceil()];
+    final dt = index - index.floor();
+    return (x: a.x+(b.x-a.x)*dt, y: a.y+(b.y-a.y)*dt);
+  }
   final double x, y, power;
   static const startX = .5, startY = .84, targetX = .5, targetY = .22;
   int get score =>
@@ -33,7 +47,7 @@ class CapShot {
               1000)
           .round();
 
-  static CapShot? from(FlickInput input) {
+  static CapShot? from(FlickInput input, {bool challenge = false}) {
     if (!input.upward) return null;
     final velocity = math.max(0.0, -input.vy).clamp(0.0, 5.0).toDouble();
     final distance = (-input.dy).clamp(0.0, 1.0).toDouble();
@@ -41,11 +55,40 @@ class CapShot {
         .clamp(.08, 1.10)
         .toDouble();
     final side = (input.dx * .48 + input.vx.clamp(-3.0, 3.0) * .055) * power;
-    return CapShot(
-      (startX + side).clamp(.10, .90).toDouble(),
-      (startY - power * .76).clamp(.09, startY).toDouble(),
-      power,
-    );
+    // The disc slows naturally inside the animation. Reflect remaining
+    // movement at the rails; challenge mode adds one cushioned bumper.
+    var x = startX, y = startY;
+    const steps = 72;
+    var dx = side / steps, dy = -power * .76 / steps;
+    final path = <({double x, double y})>[(x:x,y:y)];
+    final bounces = <double>[];
+    for (var i=0;i<steps;i++) {
+      var nx=x+dx, ny=y+dy;
+      var bounced = false;
+      if (nx < .10 || nx > .90) {
+        final edge=nx < .10 ? .10 : .90;
+        nx=edge+(edge-nx)*.65;
+        dx=-dx*.65;
+        bounced = true;
+      }
+      if (ny < .09 || ny > startY) {
+        final edge=ny < .09 ? .09 : startY;
+        ny=edge+(edge-ny)*.55;
+        dy=-dy*.55;
+        bounced = true;
+      }
+      // Bumper's rendered rectangle is .40–.60 × .44–.48; the
+      // collision region includes a small allowance for the cap radius.
+      if (challenge && dy<0 && y>=.51 && ny<.51 && nx>.36 && nx<.64) {
+        ny=.51+(.51-ny)*.55;
+        dy=-dy*.55;
+        bounced = true;
+      }
+      x=nx; y=ny;
+      path.add((x:x,y:y));
+      if (bounced) bounces.add((i+1)/steps);
+    }
+    return CapShot(x,y,power,path:List.unmodifiable(path),bounces:List.unmodifiable(bounces));
   }
 }
 
