@@ -63,7 +63,7 @@ class GameGuideView extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         Text(
-          tx('게임 설명', 'ゲーム説明', 'How to play'),
+          tx('앱에서 플레이하는 방법', 'スマホ版の遊び方', 'Phone variant rules'),
           style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900),
         ),
         const SizedBox(height: 10),

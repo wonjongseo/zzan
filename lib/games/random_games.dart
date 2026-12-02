@@ -744,9 +744,9 @@ class _RandomGameState extends GameState<RandomGame>
           ),
           footer: gestureHint(
             tx(
-              '짧게 3ml, 길게 최대 12ml. 손을 떼면 차례가 끝나요.',
-              '短く3ml、長く最大12ml。指を離すと交代。',
-              'Short touch = 3 ml; hold up to 12 ml. Release to end your turn.',
+              '누르는 동안 계속 물이 들어가요. 손을 떼면 차례가 끝나요.',
+              '押している間は注ぎ続けます。指を離すと交代。',
+              'Keep holding to pour; release to end your turn.',
             ),
           ),
         );

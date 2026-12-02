@@ -115,4 +115,4 @@ int wheelDuration(double speed, {required bool reduced}) =>
     reduced ? 100 : (1700 + speed.clamp(.0, 5.0) * 290).round();
 
 int pourAmount(int milliseconds) =>
-    (3 + milliseconds ~/ 120).clamp(3, 12).toInt();
+    (3 + milliseconds ~/ 120).clamp(3, 100).toInt();

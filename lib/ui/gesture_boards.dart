@@ -398,9 +398,11 @@ class _PourCupState extends State<PourCup> {
       final next = pourAmount(elapsed);
       if (next != ml) {
         setState(() => ml = next);
-        if (next == 7 || next == 11) widget.onPour();
+        if ((next - 3) % 4 == 0) widget.onPour();
       }
-      if (next == 12) t.cancel();
+      if (widget.water + next >= 100) {
+        end(id, commit: true);
+      }
     });
   }
 

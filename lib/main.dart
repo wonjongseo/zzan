@@ -16,6 +16,9 @@ import 'domain/game.dart';
 import 'features/session.dart';
 import 'multiplayer/party_screen.dart';
 import 'ui/party_art.dart';
+import 'ui/face_guide_screen.dart';
+import 'domain/face_guide.dart';
+import 'dart:math' as math;
 import 'ui/party_effects.dart';
 
 Future<void> main() async {
@@ -115,6 +118,11 @@ class _HomeScreenState extends State<HomeScreen> {
   void setup(PlayMode m, {GameDef? game}) {
     Get.find<FeedbackService>().stopMusicPreview();
     Get.to(() => SetupScreen(mode: m, game: game));
+  }
+
+  void openGuide(GameDef game) {
+    if (!faceGuides.containsKey(game.id)) { setup(PlayMode.single, game: game); return; }
+    Get.to(() => FaceGuideScreen(game: game, onDigital: () => setup(PlayMode.single, game: game)));
   }
 
   void selectTab(int index) {
@@ -259,9 +267,9 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: 14),
             Text(
               tx(
-                '친구들과 한 대의 폰으로 즐기는 파티 게임',
-                '1台のスマホでみんなと遊ぼう',
-                'One phone. Everyone plays.',
+                '술게임을 빠르게 배우고 친구들과 얼굴을 보며 즐겨요',
+                '韓国のゲームを覚えて、みんなで対面で遊ぼう',
+                'Learn Korean party games, then play face to face.',
               ),
               style: const TextStyle(color: Colors.white70),
             ),
@@ -269,15 +277,17 @@ class _HomeScreenState extends State<HomeScreen> {
             SizedBox(
               width: double.infinity,
               child: FilledButton.icon(
-                onPressed: () => setup(PlayMode.random),
+                onPressed: () => openGuide(games[math.Random().nextInt(10)]),
                 icon: const Icon(Icons.shuffle),
-                label: Text(tx('랜덤 게임 시작', 'ランダムスタート', 'Quick random play')),
+                label: Text(tx('랜덤 술게임 추천', 'おすすめゲーム', 'Suggest a party game')),
               ),
             ),
           ],
         ),
       ),
       const SizedBox(height: 22),
+      Card(child: ListTile(leading: const Icon(Icons.menu_book, color: acid), title: Text(tx('술게임 규칙 바로 보기','ルールをすぐ見る','Browse real-world rules')), onTap: () => setState(() { tab=1; category=0; favoritesOnly=false; search=''; }))),
+      Card(child: ListTile(leading: const Icon(Icons.shuffle), title: Text(tx('앱으로 랜덤 플레이','スマホでランダムプレイ','Random phone game')), onTap: () => setup(PlayMode.random))),
       heading(tx('함께 즐기는 방법', '遊び方', 'Ways to play')),
       Card(child: ListTile(leading: const Icon(Icons.groups_rounded, color: acid, size: 34), title: Text(tx('각자 휴대폰으로 플레이', '各自のスマホでプレイ', 'Multiplayer on separate phones'), style: const TextStyle(fontWeight: FontWeight.w900)), subtitle: Text(tx('주변 · Wi-Fi · 온라인', '近く · Wi-Fi · オンライン', 'Nearby · Wi-Fi · Online')), trailing: const Icon(Icons.chevron_right), onTap: () { Get.find<FeedbackService>().stopMusicPreview(); Get.to(() => const PartyMultiplayerScreen()); })),
       const SizedBox(height: 10),
@@ -439,7 +449,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                   subtitle: Text(
-                    '${g.minPlayers}–10 ${tx('명', '人', 'players')} · ${g.rules}',
+                    faceGuides.containsKey(g.id) ? tx('대면 게임 · 규칙과 시범','対面ゲーム・ルールと見本','Face-to-face · rules & example') : '${g.minPlayers}–10 ${tx('명', '人', 'players')} · ${g.rules}',
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -454,7 +464,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     onPressed: () => settings.favorite(g.id),
                   ),
-                  onTap: () => setup(PlayMode.single, game: g),
+                  onTap: () => openGuide(g),
                 ),
               );
             },

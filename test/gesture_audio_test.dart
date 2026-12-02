@@ -51,7 +51,7 @@ void main() {
   test(
     'pour amount caps without exposing the secret, flick direction checks',
     () {
-      expect([0, 120, 480, 1080, 3000].map(pourAmount), [3, 4, 7, 12, 12]);
+      expect([0, 120, 480, 1080, 3000].map(pourAmount), [3, 4, 7, 12, 28]);
       expect(flick(dx: .2, dy: 0, vx: 2, vy: 0).horizontal, true);
       expect(flick(dx: -.2, dy: 0, vx: -2, vy: 0).direction, -1);
     },
