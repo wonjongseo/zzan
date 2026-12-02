@@ -35,7 +35,7 @@ class _AvatarPainter extends CustomPainter {
         c.drawArc(Rect.fromCenter(center:eye,width:r*.32,height:r*.3), math.pi,math.pi,false,
           Paint()..color=dark.color..strokeWidth=r*.09..style=PaintingStyle.stroke..strokeCap=StrokeCap.round);
       } else {
-        c.drawOval(Rect.fromCenter(center:eye,width:r*.17,height:r*(player.id.isEven?.24:.32)),dark);
+        c.drawOval(Rect.fromCenter(center:eye,width:r*.17,height:r*(player.id.isEven ? 0.24 : 0.32)),dark);
       }
       c.drawOval(Rect.fromCenter(center:p.translate(r*x*1.7,r*.17),width:r*.22,height:r*.12),
         Paint()..color=const Color(0xffff8399).withValues(alpha:.8));
