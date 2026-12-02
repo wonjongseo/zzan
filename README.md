@@ -1,6 +1,6 @@
 # ZZAN — Party Club
 
-한국식 놀이와 조작형 미니게임을 합친 오프라인 파티 게임. Flutter/GetX + Flame 기반의 iOS/Android 앱. 게임 50종, 한국어/일본어/영어를 제공하는 v1.4.1 다기기 멀티플레이 및 EOS 사용 제한 안내 개선 후보입니다.
+한국식 놀이와 조작형 미니게임을 합친 오프라인 파티 게임. Flutter/GetX + Flame 기반의 iOS/Android 앱. 게임 50종, 한국어/일본어/영어를 제공하는 v1.4.2 Android 연결 및 다국어 개선 후보입니다.
 
 - [제품 사양 및 현재 상태](SPEC.md)
 - [출시 체크리스트](docs/RELEASE_CHECKLIST.md)
@@ -20,6 +20,20 @@ flutter run
 ```
 
 지원 기본값은 Android API 23 이상(Flutter 및 각 플러그인의 실제 최솟값 적용), iOS 15 이상, 세로 화면입니다. 패키지/번들 ID `com.zzan.zzan`는 스토어 등록 전에 확인합니다.
+
+## Android 빌드 확인 및 다국어
+
+```sh
+flutter doctor -v
+flutter pub get
+flutter analyze
+flutter test
+flutter build apk --debug
+flutter devices
+flutter run -d <Android 기기 ID>
+```
+
+기기 언어를 기본으로 한국어/일본어/영어를 자동 선택하며, 미지원 언어는 영어로 표시합니다. 설정 → 언어에서 기기 언어 또는 세 언어 중 하나를 선택합니다. 번역과 설명은 앱에 포함되며 별도 번역 서버 비용이 없습니다. Android의 주변 연결에는 Google Play 서비스가 필요하며, 미지원 단말은 같은 Wi-Fi/핫스팟 모드를 사용합니다. 실제 빌드 및 권한 검증은 아직 필요합니다.
 
 ## iOS 재설치 및 피드백 확인
 

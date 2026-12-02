@@ -9,11 +9,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../domain/game.dart';
 import 'audio_palette.dart';
+import 'l10n.dart';
 
-class AppSettings extends GetxController {
+class AppSettings extends GetxController with WidgetsBindingObserver {
   AppSettings(this.prefs);
   final SharedPreferences prefs;
-  final locale = 'ko'.obs;
+  final locale = 'en'.obs;
+  final localePreference = 'system'.obs;
   final musicTheme = 'auto'.obs;
   final haptic = true.obs, sfx = true.obs, bgm = true.obs, reduced = false.obs;
   final strength = 1.0.obs, volume = 0.75.obs, musicVolume = 0.35.obs;
@@ -23,7 +25,9 @@ class AppSettings extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    locale.value = prefs.getString('locale') ?? 'ko';
+    localePreference.value = languagePreference(prefs.getString('locale'));
+    locale.value = _effectiveLanguage();
+    WidgetsBinding.instance.addObserver(this);
     final savedTheme = prefs.getString('musicTheme') ?? 'auto';
     musicTheme.value = musicThemes.contains(savedTheme) ? savedTheme : 'auto';
     haptic.value = prefs.getBool('haptic') ?? true;
@@ -44,10 +48,33 @@ class AppSettings extends GetxController {
     } catch (_) {}
   }
 
+  String _effectiveLanguage([List<Locale>? locales]) =>
+      localePreference.value == 'system'
+          ? resolveLanguage(locales ?? WidgetsBinding.instance.platformDispatcher.locales)
+          : localePreference.value;
+
+  void _applyLanguage([List<Locale>? locales]) {
+    final effective = _effectiveLanguage(locales);
+    if (locale.value == effective && Get.locale?.languageCode == effective) return;
+    locale.value = effective;
+    Get.updateLocale(Locale(effective));
+  }
+
   void language(String value) {
-    locale.value = value;
-    prefs.setString('locale', value);
-    Get.updateLocale(Locale(value));
+    localePreference.value = languagePreference(value);
+    prefs.setString('locale', localePreference.value);
+    _applyLanguage();
+  }
+
+  @override
+  void didChangeLocales(List<Locale>? locales) {
+    if (localePreference.value == 'system') _applyLanguage(locales);
+  }
+
+  @override
+  void onClose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.onClose();
   }
 
   void setMusicTheme(String theme) {

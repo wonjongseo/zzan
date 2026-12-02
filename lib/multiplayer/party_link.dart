@@ -11,6 +11,21 @@ import 'package:flutter/services.dart';
 /// transport are allowed. There is no metered cloud/relay fallback.
 enum LinkMode { lan, nearby, eos }
 
+/// Only known localizable codes cross the native/UI boundary.
+String connectionErrorKey(Object error, {String fallback = 'connection_failed'}) {
+  if (error is FormatException) return 'invalid_invite';
+  final code = switch (error) {
+    PlatformException e => e.code,
+    StateError e => e.message,
+    _ => '',
+  };
+  const known = {
+    'permission_denied', 'permission_pending', 'nearby_service_unavailable',
+    'nearby_unavailable', 'no_local_network', 'invalid_invite', 'connection_failed',
+  };
+  return known.contains(code) ? code.toString() : fallback;
+}
+
 class LinkEvent {
   const LinkEvent(this.type, this.peer, [this.data]);
   final String type, peer;
@@ -57,8 +72,15 @@ class LanPartyLink extends PartyLink {
         (a[0] == 192 && a[1] == 168) || (a[0] == 169 && a[1] == 254);
   }
 
+  Future<void> _prepareLan() async {
+    if (Platform.isAndroid) {
+      await const MethodChannel('com.zzan/nearby').invokeMethod<void>('prepareLan');
+    }
+  }
+
   @override
   Future<String> host(String label) async {
+    await _prepareLan();
     final interfaces = await NetworkInterface.list(type: InternetAddressType.IPv4);
     final addresses = interfaces.expand((i) => i.addresses).where(isLocalAddress).toList();
     if (addresses.isEmpty) throw StateError('no_local_network');
@@ -91,6 +113,7 @@ class LanPartyLink extends PartyLink {
     if (addresses.isEmpty || addresses.any((a) => a == null || !isLocalAddress(a))) {
       throw FormatException('invalid_invite');
     }
+    await _prepareLan();
     key = SecretKey(token);
     for (final address in addresses) {
       try {

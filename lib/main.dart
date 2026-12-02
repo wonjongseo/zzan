@@ -537,10 +537,13 @@ class _HomeScreenState extends State<HomeScreen> {
         Wrap(
           spacing: 7,
           children: [
-            for (final l in [('ko', '한국어'), ('ja', '日本語'), ('en', 'English')])
+            for (final l in [
+              ('system', tx('기기 언어', '端末の言語', 'Device language')),
+              ('ko', '한국어'), ('ja', '日本語'), ('en', 'English'),
+            ])
               ChoiceChip(
                 label: Text(l.$2),
-                selected: settings.locale.value == l.$1,
+                selected: settings.localePreference.value == l.$1,
                 onSelected: (_) {
                   settings.language(l.$1);
                   setState(() {});
@@ -739,16 +742,16 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
         ),
-        const ListTile(
-          title: Text('ZZAN · 1.4.1'),
-          subtitle: Text('50 games · No account · Offline first'),
+        ListTile(
+          title: const Text('ZZAN · 1.4.2'),
+          subtitle: Text(tx('게임 50종 · 가입 불필요 · 오프라인 우선', '50ゲーム · 登録不要 · オフライン優先', '50 games · No account · Offline first')),
         ),
         ListTile(
           title: Text(tx('오픈소스 라이선스', 'ライセンス', 'Open-source licenses')),
           onTap: () => showLicensePage(
             context: context,
             applicationName: 'ZZAN',
-            applicationVersion: '1.4.1',
+            applicationVersion: '1.4.2',
           ),
         ),
       ],

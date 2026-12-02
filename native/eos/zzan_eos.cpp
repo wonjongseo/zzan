@@ -135,7 +135,7 @@ static int impl_start(const char* product,const char* sandbox,const char* deploy
   impl_close();
   if(!initialized){
     EOS_InitializeOptions options{};
-    options.ApiVersion=EOS_INITIALIZE_API_LATEST;options.ProductName="ZZAN";options.ProductVersion="1.4.1";
+    options.ApiVersion=EOS_INITIALIZE_API_LATEST;options.ProductName="ZZAN";options.ProductVersion="1.4.2";
     const auto r=EOS_Initialize(&options);
     if(r!=EOS_Success && r!=EOS_AlreadyConfigured)return status(r);
     initialized=true;

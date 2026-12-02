@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
 import '../core/l10n.dart';
 import '../domain/tutorial_script.dart';
 import 'party_art.dart';
@@ -8,7 +7,7 @@ import 'party_art.dart';
 /// A purpose-built, offline animated storyboard for every game's digital rules.
 /// All numbers, roles, players and outcomes are illustrative.
 class TutorialScene extends CustomPainter {
-  TutorialScene(this.id, this.timeline) : locale = Get.locale?.languageCode;
+  TutorialScene(this.id, this.timeline) : locale = currentLanguage;
   final String? locale;
   final int id;
   final TutorialTimeline timeline;
