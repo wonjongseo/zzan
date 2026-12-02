@@ -3,6 +3,8 @@ package com.zzan.zzan
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
+import com.google.android.gms.common.ConnectionResult
+import com.google.android.gms.common.GoogleApiAvailability
 import com.google.android.gms.nearby.Nearby
 import com.google.android.gms.nearby.connection.*
 import io.flutter.plugin.common.BinaryMessenger
@@ -15,7 +17,8 @@ class NearbyBridge(private val activity: MainActivity, messenger: BinaryMessenge
     private val service = "com.zzan.zzan.party.v1"
     private var sink: EventChannel.EventSink? = null
     private var active = false
-    private var pending: Pair<() -> Unit, MethodChannel.Result>? = null
+    private data class PendingPermission(val required: List<String>, val task: () -> Unit, val result: MethodChannel.Result)
+    private var pending: PendingPermission? = null
     private val verified = mutableSetOf<String>()
     private val waiting = mutableSetOf<String>()
     private val connected = mutableSetOf<String>()
@@ -25,14 +28,15 @@ class NearbyBridge(private val activity: MainActivity, messenger: BinaryMessenge
             val peer = call.argument<String>("peer") ?: ""
             try {
                 when (call.method) {
-                    "host" -> withPermissions(result) {
+                    "prepareLan" -> withPermissions(result, lanPermissions()) { result.success(null) }
+                    "host" -> withNearbyPermissions(result) {
                         active = true
                         client.startAdvertising(call.argument<String>("name")?.take(28) ?: "ZZAN", service,
                             lifecycle, AdvertisingOptions.Builder().setStrategy(Strategy.P2P_STAR).build())
                             .addOnSuccessListener { result.success(null) }
                             .addOnFailureListener { result.error("nearby_unavailable", it.message, null) }
                     }
-                    "discover" -> withPermissions(result) {
+                    "discover" -> withNearbyPermissions(result) {
                         active = true
                         client.stopDiscovery()
                         client.startDiscovery(service, discovery, DiscoveryOptions.Builder().setStrategy(Strategy.P2P_STAR).build())
@@ -108,27 +112,37 @@ class NearbyBridge(private val activity: MainActivity, messenger: BinaryMessenge
         if(Build.VERSION.SDK_INT >= 33)required.add("android.permission.NEARBY_WIFI_DEVICES")
         else if(Build.VERSION.SDK_INT >= 29)required.addAll(listOf(Manifest.permission.ACCESS_FINE_LOCATION,Manifest.permission.ACCESS_COARSE_LOCATION))
         else required.add(Manifest.permission.ACCESS_COARSE_LOCATION)
-        if(Build.VERSION.SDK_INT>=37 && activity.applicationInfo.targetSdkVersion>=37)required.add("android.permission.ACCESS_LOCAL_NETWORK")
+        required.addAll(lanPermissions())
         return required
     }
-    private fun withPermissions(result: MethodChannel.Result, task: () -> Unit) {
-        val missing = permissions().filter { activity.checkSelfPermission(it)!=PackageManager.PERMISSION_GRANTED }
+    private fun lanPermissions(): List<String> =
+        if(Build.VERSION.SDK_INT>=37 && activity.applicationInfo.targetSdkVersion>=37)
+            listOf("android.permission.ACCESS_LOCAL_NETWORK") else emptyList()
+    private fun withNearbyPermissions(result: MethodChannel.Result, task: () -> Unit) {
+        if(GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(activity) != ConnectionResult.SUCCESS) {
+            result.error("nearby_service_unavailable",null,null); return
+        }
+        withPermissions(result, permissions(), task)
+    }
+    private fun withPermissions(result: MethodChannel.Result, required: List<String>, task: () -> Unit) {
+        val missing = required.filter { activity.checkSelfPermission(it)!=PackageManager.PERMISSION_GRANTED }
         if(missing.isEmpty()){task();return}
         if(pending!=null){result.error("permission_pending",null,null);return}
-        pending=Pair(task,result)
-        activity.requestPermissions(missing.toTypedArray(),7841)
+        pending=PendingPermission(required,task,result)
+        try { activity.requestPermissions(missing.toTypedArray(),7841) }
+        catch(e: Exception) { pending=null; result.error("permission_denied",null,null) }
     }
     fun onPermissionResult(requestCode: Int) {
         if(requestCode!=7841)return
         val p=pending ?: return
         pending=null
-        if(permissions().all{activity.checkSelfPermission(it)==PackageManager.PERMISSION_GRANTED}) {
-            try{p.first()}catch(e:Exception){p.second.error("nearby_unavailable",e.message,null)}
-        } else p.second.error("permission_denied",null,null)
+        if(p.required.all{activity.checkSelfPermission(it)==PackageManager.PERMISSION_GRANTED}) {
+            try{p.task()}catch(e:Exception){p.result.error("nearby_unavailable",e.message,null)}
+        } else p.result.error("permission_denied",null,null)
     }
     fun close() {
         active=false
-        pending?.second?.error("closed",null,null); pending=null
+        pending?.result?.error("closed",null,null); pending=null
         waiting.clear(); verified.clear(); connected.clear()
         try { client.stopAdvertising(); client.stopDiscovery(); client.stopAllEndpoints() } catch(_:Exception){}
     }

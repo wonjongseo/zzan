@@ -1,0 +1,2 @@
+"NSBluetoothAlwaysUsageDescription" = "Connect to nearby friends for multiplayer party games.";
+"NSLocalNetworkUsageDescription" = "Connect directly to friends on Wi-Fi without a game server.";

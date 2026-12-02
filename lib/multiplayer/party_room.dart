@@ -57,19 +57,19 @@ class PartyRoom extends ChangeNotifier {
       if(isHost){invite=await link.host(nickname);if(closed||eosLimit!=null)return;connected=true;_publish();}
       else{invite=code;await link.join(code);}
     }on EosLimitException catch(e){_stopForLimit(e.limit);}
-    catch(_){if(eosLimit==null)error='connection_failed';}
+    catch(e){if(eosLimit==null)error=connectionErrorKey(e);}
     finally{connecting=false;_notify();}
   }
   Future<void> search() async {
     error='';discovered.clear();_notify();
-    try{await link.discover();}catch(_){error='nearby_unavailable';_notify();}
+    try{await link.discover();}catch(e){error=connectionErrorKey(e,fallback:'nearby_unavailable');_notify();}
   }
   Future<void> connect(String peer) async{
-    try{await link.connect(peer);}catch(_){error='connection_failed';_notify();}
+    try{await link.connect(peer);}catch(e){error=connectionErrorKey(e);_notify();}
   }
   Future<void> verify(String peer,bool allow) async{
     verification.remove(peer);_notify();
-    try{await link.verify(peer,allow);}catch(_){error='connection_failed';_notify();}
+    try{await link.verify(peer,allow);}catch(e){error=connectionErrorKey(e);_notify();}
   }
   Future<void> reconnect() async {
     if(isHost||connected||connecting||eosLimit!=null)return;

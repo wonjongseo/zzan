@@ -36,6 +36,10 @@ String roomError(String key)=>switch(key){
   'host_disconnected'=>tx('방장과 연결이 끊겼어요. 다시 연결하세요.','ホストとの接続が切れました。再接続してください。','Host disconnected. Reconnect to continue.'),
   'room_full_or_started'=>tx('방이 가득 찼거나 게임이 시작됐어요.','満員かゲーム開始済みです。','Room full or game already started.'),
   'nearby_unavailable'=>tx('주변 연결을 사용할 수 없어요. 권한을 확인하거나 Wi-Fi로 연결하세요.','近くの接続を使えません。権限を確認するかWi-Fiを使用してください。','Nearby unavailable. Check permissions or use Wi-Fi.'),
+  'permission_denied'=>tx('연결 권한이 필요해요. 기기 설정에서 권한을 허용해 주세요.','接続の権限が必要です。端末の設定で許可してください。','Connection permission is required. Allow it in device settings.'),
+  'permission_pending'=>tx('권한 요청에 먼저 응답해 주세요.','先に権限の要求に応答してください。','Respond to the permission request first.'),
+  'nearby_service_unavailable'=>tx('Google Play 서비스가 없거나 업데이트가 필요해요. 같은 Wi-Fi 또는 핫스팟을 이용해 주세요.','Google Playサービスが未対応か更新が必要です。同じWi-Fiまたはテザリングを利用してください。','Google Play services is missing or needs an update. Use the same Wi-Fi or hotspot.'),
+  'no_local_network'=>tx('같은 Wi-Fi 또는 핫스팟에 먼저 연결해 주세요.','先に同じWi-Fiまたはテザリングに接続してください。','Connect to the same Wi-Fi or hotspot first.'),
   'invalid_invite'=>tx('초대 코드가 올바르지 않아요.','招待コードが無効です。','Invalid invite.'),
   _=>tx('연결 실패. 권한 및 네트워크를 확인하세요.','接続失敗。権限とネットワークを確認してください。','Connection failed. Check permissions and network.'),
 };
@@ -223,8 +227,12 @@ class _PartyMultiplayerScreenState extends State<PartyMultiplayerScreen> with Wi
         OutlinedButton.icon(onPressed:busy?null:()=>leave(LinkMode.lan),icon:const Icon(Icons.wifi),label:Text(tx('같은 Wi-Fi로 연결','同じWi-Fiで接続','Use same Wi-Fi'))),
         OutlinedButton.icon(onPressed:busy?null:()=>leave(LinkMode.nearby),icon:const Icon(Icons.bluetooth),label:Text(tx('Bluetooth·주변 연결','Bluetooth・近くの接続','Use Bluetooth / nearby'))),
       ],
+      if(mode==LinkMode.nearby&&!r.connected&&r.error.isNotEmpty)
+        OutlinedButton.icon(onPressed:busy?null:()=>leave(LinkMode.lan),icon:const Icon(Icons.wifi),label:Text(tx('같은 Wi-Fi로 연결','同じWi-Fiで接続','Use same Wi-Fi'))),
       ...verificationCards(r),
-      if(!r.isHost&&!r.connected)...[
+      if(r.isHost&&!r.connected)...[
+        FilledButton(onPressed:r.connecting?null:()=>r.open(),child:Text(tx('다시 방 만들기','部屋を作り直す','Retry creating room'))),
+      ]else if(!r.isHost&&!r.connected)...[
         Text(r.state!=null?tx('재접속','再接続','Reconnect'):tx('참가 대기','参加待ち','Join a room'),style:const TextStyle(fontSize:22,fontWeight:FontWeight.bold)),
         if(mode==LinkMode.nearby)...[
           for(final entry in r.discovered.entries)ListTile(leading:const Icon(Icons.wifi_tethering),title:Text(entry.value),trailing:FilledButton(onPressed:()=>r.connect(entry.key),child:Text(tx('참가','参加','Join')))),
