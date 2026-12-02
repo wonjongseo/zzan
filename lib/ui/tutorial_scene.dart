@@ -83,7 +83,7 @@ class TutorialScene extends CustomPainter {
   }
   void card(String s,double x,double y,{bool open=false,Color? color}) {
     final c = color??accent;
-    box(x-36,y-49,72,98,c.withValues(alpha:open?.85:.18),radius:12);
+    box(x-36,y-49,72,98,c.withValues(alpha:open ? 0.85 : 0.18),radius:12);
     word(open?s:'?',x,y,size:open?16:34,color:open?const Color(0xff151829):c,width:66);
   }
   void grid(List<String> labels, {int selected=-1, int columns=3, Set<int> completed=const {}, bool trap=false}) {
@@ -146,9 +146,9 @@ class TutorialScene extends CustomPainter {
         break;
       case 5:
         players(active:stage>0?1:-1);
-        for(var i=0;i<2;i++) box(148+i*16.0,26-(stage==1?beat%2*5:0),10,30,accent,radius:5);
+        for(var i=0;i<2;i++) box(148+i*16.0,26.0-(stage==1?beat%2*5.0:0.0),10,30,accent,radius:5);
         for(final x in [65.0,255.0]) {
-          line(Offset(x-15,119),Offset(x+(stage==1?beat%2*5:0),97),Colors.orangeAccent,8);
+          line(Offset(x-15,119),Offset(x+(stage==1?beat%2*5.0:0.0),97),Colors.orangeAccent,8);
           line(Offset(x-15,119),Offset(x-21,127),green,4);
         }
         if(result) word('✓',160,143,color:green,size:34);
@@ -284,8 +284,8 @@ class TutorialScene extends CustomPainter {
       case 24:
         for(var i=0;i<3;i++) {
           final x=70+i*89.0,y=65+i%2*48.0;
-          dot(x,y,31,[blue,accent,green][i].withValues(alpha:result&&i!=1?.14:.65),outline:true);
-          dot(x,y,16,[blue,accent,green][i].withValues(alpha:result&&i!=1?.14:.7));
+          dot(x,y,31,[blue,accent,green][i].withValues(alpha:result && i != 1 ? 0.14 : 0.65),outline:true);
+          dot(x,y,16,[blue,accent,green][i].withValues(alpha:result && i != 1 ? 0.14 : 0.7));
           if(stage<2) finger(x,y);
         }
         if(result) word('B ✓',160,150,color:green);
@@ -340,7 +340,7 @@ class TutorialScene extends CustomPainter {
         arrow(const Offset(83,65),const Offset(137,51)); arrow(const Offset(180,51),const Offset(235,68)); arrow(const Offset(235,130),const Offset(83,130));
         break;
       case 30:
-        final level=stage==0?35.0:result?124.0:35+t*65;
+        final level=stage==0?35.0:result?124.0:35.0+t*65.0;
         box(109,29,102,128,muted.withValues(alpha:.23),radius:14);
         box(116,150-level,88,level,blue.withValues(alpha:.83),radius:8);
         if(stage==1) {
