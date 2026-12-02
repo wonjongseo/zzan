@@ -18,6 +18,7 @@ import 'party_link.dart';
 import 'party_room.dart';
 import 'party_round.dart';
 import 'eos_link.dart';
+import 'eos_limits.dart';
 
 String local(dynamic v) {
   if(v is List&&v.length>=3)return tx('${v[0]}','${v[1]}','${v[2]}');
@@ -29,6 +30,9 @@ String linkTitle(LinkMode m)=>switch(m){
   LinkMode.eos=>tx('원거리 온라인','オンライン','Online friends'),
 };
 String roomError(String key)=>switch(key){
+  'eos_rate_limited'=>tx('온라인 요청이 너무 많아 일시적으로 제한되었어요.','オンラインへのリクエストが多いため、一時的に制限されています。','Too many online requests. Online play is temporarily restricted.'),
+  'eos_usage_limited'=>tx('온라인 서비스 사용 한도에 도달했어요.','オンラインサービスの利用上限に達しました。','The online service usage limit has been reached.'),
+  'eos_packet_limited'=>tx('온라인 데이터 전송 한도에 도달했거나 연결이 혼잡해요.','オンラインデータの送信上限に達したか、接続が混雑しています。','The online data transfer limit has been reached or the connection is congested.'),
   'host_disconnected'=>tx('방장과 연결이 끊겼어요. 다시 연결하세요.','ホストとの接続が切れました。再接続してください。','Host disconnected. Reconnect to continue.'),
   'room_full_or_started'=>tx('방이 가득 찼거나 게임이 시작됐어요.','満員かゲーム開始済みです。','Room full or game already started.'),
   'nearby_unavailable'=>tx('주변 연결을 사용할 수 없어요. 권한을 확인하거나 Wi-Fi로 연결하세요.','近くの接続を使えません。権限を確認するかWi-Fiを使用してください。','Nearby unavailable. Check permissions or use Wi-Fi.'),
@@ -49,6 +53,8 @@ class _PartyMultiplayerScreenState extends State<PartyMultiplayerScreen> with Wi
   int selectedGame=0, rounds=5;
   bool busy=false;
   bool eosAvailable=false;
+  Timer? limitRefresh;
+  EosLimit? displayedLimit;
   FeedbackService get fx=>Get.find<FeedbackService>();
 
   @override
@@ -56,6 +62,11 @@ class _PartyMultiplayerScreenState extends State<PartyMultiplayerScreen> with Wi
     super.initState();WidgetsBinding.instance.addObserver(this);
     nick.text=Get.find<AppSettings>().savedNames.firstOrNull??'';
     unawaited(EosPartyLink.available().then((v){if(mounted)setState(()=>eosAvailable=v);}));
+    displayedLimit=EosPartyLink.retryGate.active;
+    limitRefresh=Timer.periodic(const Duration(seconds:1),(_){
+      final current=EosPartyLink.retryGate.active;
+      if(mounted&&current!=displayedLimit)setState(()=>displayedLimit=current);
+    });
   }
   Future<void> enter(bool host) async{
     if(busy||room!=null)return;
@@ -66,7 +77,7 @@ class _PartyMultiplayerScreenState extends State<PartyMultiplayerScreen> with Wi
     if(!host&&mode!=LinkMode.nearby&&code.text.trim().isEmpty){
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tx('초대 코드를 입력하세요','招待コードを入力','Enter an invite code'))));return;
     }
-    if(mode==LinkMode.eos&&!eosAvailable)return;
+    if(mode==LinkMode.eos&&(!eosAvailable||EosPartyLink.retryGate.active!=null))return;
     final link=switch(mode){LinkMode.lan=>LanPartyLink(),LinkMode.nearby=>NearbyPartyLink(),LinkMode.eos=>EosPartyLink()};
     final r=PartyRoom(link,isHost:host,nickname:name);
     r.addListener(changed);
@@ -88,11 +99,17 @@ class _PartyMultiplayerScreenState extends State<PartyMultiplayerScreen> with Wi
     }else if(! (r?.connected??false)){fx.stopMusic();}
     setState((){});
   }
-  Future<void> leave() async{
+  Future<void> leave([LinkMode? replacement]) async{
     final r=room;if(r==null||busy)return;
     setState(()=>busy=true);r.removeListener(changed);
     await r.shutdown();r.dispose();fx.stop();fx.setGame(0);
-    if(mounted)setState((){room=null;busy=false;playedRound=-1;resultRound=-1;});
+    if(mounted)setState((){
+      room=null;busy=false;playedRound=-1;resultRound=-1;
+      if(replacement!=null||r.eosLimit!=null){
+        mode=replacement??LinkMode.nearby;
+        code.clear(); // EOS invitation cannot be reused for a local room
+      }
+    });
   }
   @override
   void didChangeAppLifecycleState(AppLifecycleState state){
@@ -100,11 +117,12 @@ class _PartyMultiplayerScreenState extends State<PartyMultiplayerScreen> with Wi
     // A host must not advance hidden deadlines while suspended. Guests resume
     // with the same room token and wait for the authoritative snapshot.
     if(state!=AppLifecycleState.resumed){r.suspend();}
-    else{r.resumeForeground();if(!r.isHost&&!r.connected)unawaited(r.reconnect());}
+    else{r.resumeForeground();if(r.eosLimit==null&&!r.isHost&&!r.connected)unawaited(r.reconnect());}
   }
   @override
   void dispose(){
     WidgetsBinding.instance.removeObserver(this);
+    limitRefresh?.cancel();
     room?.removeListener(changed);room?.dispose();nick.dispose();code.dispose();
     fx.stop();fx.setGame(0);super.dispose();
   }
@@ -119,35 +137,67 @@ class _PartyMultiplayerScreenState extends State<PartyMultiplayerScreen> with Wi
       body:SafeArea(child:FeedbackSurface(service:fx,child:room==null?setup():roomBody(room!))),
     ),
   );
-  Widget setup()=>ListView(padding:const EdgeInsets.all(18),children:[
+  Widget setup(){
+    final limit=EosPartyLink.retryGate.active;
+    final canEnter=mode!=LinkMode.eos||(eosAvailable&&limit==null);
+    return ListView(padding:const EdgeInsets.all(18),children:[
     const PartyArt(id:0,height:115),
     Text(tx('각자의 휴대폰으로 함께!','それぞれの端末で遊ぼう！','Play on your own phones!'),style:const TextStyle(fontSize:26,fontWeight:FontWeight.w900)),
     const SizedBox(height:10),
     Text(tx('게임 서버 운영비 없이 친구들과 연결하세요.','ゲームサーバーの運用費なしで友達と接続。','Connect with friends without a hosted game server.')),
     const SizedBox(height:14),
     TextField(controller:nick,maxLength:28,decoration:InputDecoration(labelText:tx('닉네임','名前','Nickname'),border:const OutlineInputBorder())),
+    if(limit!=null)Card(
+      color:Colors.orangeAccent.withValues(alpha:.15),
+      child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Text(roomError(limit.code),style:const TextStyle(fontWeight:FontWeight.bold)),
+        const SizedBox(height:6),
+        Text(tx('Wi-Fi 또는 Bluetooth·주변 연결을 이용해주세요. 잠시 후 온라인 연결을 다시 시도할 수 있어요.','Wi-FiまたはBluetooth・近くの接続をご利用ください。しばらくしてからオンラインを再試行できます。','Use Wi-Fi or Bluetooth/nearby instead. You can retry online shortly.')),
+      ])),
+    ),
     for(final m in LinkMode.values)
       Card(child:RadioListTile<LinkMode>(
-        value:m,groupValue:mode,onChanged:m==LinkMode.eos&&!eosAvailable?null:(v)=>setState(()=>mode=v!),
+        value:m,groupValue:mode,onChanged:m==LinkMode.eos&&(!eosAvailable||limit!=null)?null:(v)=>setState(()=>mode=v!),
         title:Text(linkTitle(m)),subtitle:Text(switch(m){
           LinkMode.nearby=>tx('Bluetooth · Wi-Fi · 주변 검색','Bluetooth · Wi-Fi · 自動検索','Bluetooth · Wi-Fi · automatic discovery'),
           LinkMode.lan=>tx('보안 초대 코드 복사 · 붙여넣기','安全な招待コードを共有','Share a secure invite code'),
-          LinkMode.eos=>eosAvailable?tx('Epic P2P · 무료 설정만 허용','Epic P2P・無料構成のみ','Epic P2P · free configuration only'):tx('EOS SDK 및 개발자 설정 후 활성화','EOS SDKと設定後に利用可能','Available after EOS SDK and product setup'),
+          LinkMode.eos=>!eosAvailable?tx('EOS SDK 및 개발자 설정 후 활성화','EOS SDKと設定後に利用可能','Available after EOS SDK and product setup'):limit!=null?tx('사용 제한 · 잠시 후 다시 시도','利用制限中・後で再試行','Temporarily restricted · retry later'):tx('Epic P2P · 무료 설정만 허용','Epic P2P・無料構成のみ','Epic P2P · free configuration only'),
         }),
         secondary:Icon(m==LinkMode.nearby?Icons.bluetooth:m==LinkMode.lan?Icons.wifi:Icons.public),
       )),
     const SizedBox(height:12),
-    FilledButton.icon(onPressed:()=>enter(true),icon:const Icon(Icons.add),label:Text(tx('방 만들기','部屋を作る','Create room'))),
+    FilledButton.icon(onPressed:canEnter?()=>enter(true):null,icon:const Icon(Icons.add),label:Text(tx('방 만들기','部屋を作る','Create room'))),
     const SizedBox(height:12),
     if(mode!=LinkMode.nearby)TextField(controller:code,maxLength:512,decoration:InputDecoration(labelText:tx('초대 코드','招待コード','Invite code'),suffixIcon:IconButton(icon:const Icon(Icons.content_paste),onPressed:()async{
       final v=await Clipboard.getData(Clipboard.kTextPlain);if(mounted&&v?.text!=null)code.text=v!.text!;
     }))),
-    OutlinedButton.icon(onPressed:()=>enter(false),icon:const Icon(Icons.group_add),label:Text(mode==LinkMode.nearby?tx('주변 방 찾기','近くの部屋を探す','Find nearby rooms'):tx('방 참가','参加','Join room'))),
+    OutlinedButton.icon(onPressed:canEnter?()=>enter(false):null,icon:const Icon(Icons.group_add),label:Text(mode==LinkMode.nearby?tx('주변 방 찾기','近くの部屋を探す','Find nearby rooms'):tx('방 참가','参加','Join room'))),
     const SizedBox(height:12),
     Text(tx('비공개 초대 전용 · 참가자끼리 신뢰하는 환경에서 사용하세요.','非公開招待専用・信頼できる仲間と使用してください。','Private invites only. Play with people you trust.'),style:const TextStyle(color:Colors.white60)),
+    ]);
+  }
+
+  Widget limitedRoom(EosLimit limit)=>ListView(padding:const EdgeInsets.all(24),children:[
+    const Icon(Icons.warning_amber_rounded,color:Colors.orangeAccent,size:64),
+    const SizedBox(height:12),
+    Text(tx('온라인 이용 제한','オンライン利用制限','Online play restricted'),textAlign:TextAlign.center,style:const TextStyle(fontSize:26,fontWeight:FontWeight.w900)),
+    const SizedBox(height:12),
+    Text(roomError(limit.code),textAlign:TextAlign.center,style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
+    const SizedBox(height:12),
+    Text(tx('같은 장소에 있다면 Wi-Fi 또는 Bluetooth·주변 연결을 이용해주세요. 온라인 방은 종료되며, 새 방에서 시작해야 해요.','同じ場所にいる場合はWi-FiまたはBluetooth・近くの接続をご利用ください。オンラインの部屋を終了し、新しい部屋で始めます。','If you are together, use Wi-Fi or Bluetooth/nearby. The online room is closed; start a new room.'),textAlign:TextAlign.center),
+    const SizedBox(height:16),
+    FilledButton.icon(onPressed:busy?null:()=>leave(LinkMode.lan),icon:const Icon(Icons.wifi),label:Text(tx('같은 Wi-Fi로 연결','同じWi-Fiで接続','Use same Wi-Fi'))),
+    const SizedBox(height:8),
+    FilledButton.tonalIcon(onPressed:busy?null:()=>leave(LinkMode.nearby),icon:const Icon(Icons.bluetooth),label:Text(tx('Bluetooth·주변 연결','Bluetooth・近くの接続','Use Bluetooth / nearby'))),
+    const SizedBox(height:8),
+    TextButton(onPressed:busy?null:()=>leave(),child:Text(tx('연결 방식 선택으로 돌아가기','接続方法の選択に戻る','Back to connection modes'))),
+    const SizedBox(height:16),
+    Text(tx('자동 재시도나 유료 연결 전환은 하지 않아요. 잠시 후 새 온라인 방에서 다시 시도할 수 있지만 제한 해제 시각은 알 수 없어요.','自動再試行や有料接続への切り替えは行いません。しばらくしてから新しいオンラインの部屋を試せますが、制限解除時刻は不明です。','No automatic retry or paid connection fallback. Try a new online room later; the service reset time is unknown.'),textAlign:TextAlign.center,style:const TextStyle(color:Colors.white70)),
   ]);
 
   Widget roomBody(PartyRoom r){
+    final limit=r.eosLimit;
+    if(limit!=null)return limitedRoom(limit);
     final snap=r.state;
     final view=snap?['round'];
     if(view is Map&&r.connected){
@@ -168,6 +218,11 @@ class _PartyMultiplayerScreenState extends State<PartyMultiplayerScreen> with Wi
     return ListView(padding:const EdgeInsets.all(18),children:[
       if(r.connecting)const LinearProgressIndicator(),
       if(r.error.isNotEmpty)Card(color:Colors.redAccent.withValues(alpha:.15),child:Padding(padding:const EdgeInsets.all(10),child:Text(roomError(r.error)))),
+      if(mode==LinkMode.eos&&!r.connected&&r.error.isNotEmpty)...[
+        Text(tx('같은 장소라면 로컬 연결로 새 방을 시작할 수 있어요.','同じ場所にいるなら、ローカル接続で新しい部屋を始められます。','If you are together, start a new room using a local connection.')),
+        OutlinedButton.icon(onPressed:busy?null:()=>leave(LinkMode.lan),icon:const Icon(Icons.wifi),label:Text(tx('같은 Wi-Fi로 연결','同じWi-Fiで接続','Use same Wi-Fi'))),
+        OutlinedButton.icon(onPressed:busy?null:()=>leave(LinkMode.nearby),icon:const Icon(Icons.bluetooth),label:Text(tx('Bluetooth·주변 연결','Bluetooth・近くの接続','Use Bluetooth / nearby'))),
+      ],
       ...verificationCards(r),
       if(!r.isHost&&!r.connected)...[
         Text(r.state!=null?tx('재접속','再接続','Reconnect'):tx('참가 대기','参加待ち','Join a room'),style:const TextStyle(fontSize:22,fontWeight:FontWeight.bold)),

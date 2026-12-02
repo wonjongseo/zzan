@@ -740,7 +740,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
         const ListTile(
-          title: Text('ZZAN · 1.4.0'),
+          title: Text('ZZAN · 1.4.1'),
           subtitle: Text('50 games · No account · Offline first'),
         ),
         ListTile(
@@ -748,7 +748,7 @@ class _HomeScreenState extends State<HomeScreen> {
           onTap: () => showLicensePage(
             context: context,
             applicationName: 'ZZAN',
-            applicationVersion: '1.4.0',
+            applicationVersion: '1.4.1',
           ),
         ),
       ],

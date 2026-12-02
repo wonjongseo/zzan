@@ -24,7 +24,7 @@ EOS_HPlatform platform=nullptr;
 EOS_HConnect connectHandle=nullptr;
 EOS_HP2P p2p=nullptr;
 EOS_ProductUserId uid=nullptr;
-EOS_NotificationId requestId=EOS_INVALID_NOTIFICATIONID,closedId=EOS_INVALID_NOTIFICATIONID,authId=EOS_INVALID_NOTIFICATIONID;
+EOS_NotificationId requestId=EOS_INVALID_NOTIFICATIONID,closedId=EOS_INVALID_NOTIFICATIONID,authId=EOS_INVALID_NOTIFICATIONID,queueId=EOS_INVALID_NOTIFICATIONID;
 EOS_P2P_SocketId socketId{};
 std::string displayName,returned;
 std::deque<std::string> events;
@@ -35,7 +35,30 @@ std::string userString(EOS_ProductUserId user){
   int32_t length=sizeof(b);
   return user&&EOS_ProductUserId_ToString(user,b,&length)==EOS_Success?std::string(b):std::string();
 }
-void fail(const char* reason){event(std::string("error\n")+reason);}
+void fail(const char* reason){
+  // A limit/error must not be discarded if the incoming event queue is full.
+  // Deliver it before queued gameplay data so Dart can stop the transport.
+  if(std::strncmp(reason,"eos_",4)==0){
+    if(events.size()>=256)events.pop_back();
+    events.push_front(std::string("error\n")+reason);
+  }else event(std::string("error\n")+reason);
+}
+// Stable ZZAN bridge status, not numeric EOS_EResult values.
+// LimitExceeded from P2P is a packet/queue restriction, not a daily quota.
+int status(EOS_EResult r,bool packet=false){
+  if(r==EOS_Success)return 1;
+  if(r==EOS_TooManyRequests)return 2;
+  if(r==EOS_LimitExceeded)return packet?4:3;
+  return 0;
+}
+void failResult(EOS_EResult r,const char* generic,bool packet=false){
+  switch(status(r,packet)){
+    case 2:fail("eos_rate_limited");break;
+    case 3:fail("eos_usage_limited");break;
+    case 4:fail("eos_packet_limited");break;
+    default:fail(generic);break;
+  }
+}
 void loginDevice();
 void loggedIn(EOS_ProductUserId user){
   if(uid==user&&p2p)return;
@@ -47,7 +70,8 @@ void loggedIn(EOS_ProductUserId user){
   EOS_P2P_SetRelayControlOptions relay{};
   relay.ApiVersion=EOS_P2P_SETRELAYCONTROL_API_LATEST;
   relay.RelayControl=EOS_RC_AllowRelays;
-  if(EOS_P2P_SetRelayControl(p2p,&relay)!=EOS_Success){fail("relay_unavailable");return;}
+  const auto relayResult=EOS_P2P_SetRelayControl(p2p,&relay);
+  if(relayResult!=EOS_Success){failResult(relayResult,"relay_unavailable");return;}
   EOS_P2P_AddNotifyPeerConnectionRequestOptions request{};
   request.ApiVersion=EOS_P2P_ADDNOTIFYPEERCONNECTIONREQUEST_API_LATEST;
   request.LocalUserId=uid;request.SocketId=&socketId;
@@ -56,7 +80,8 @@ void loggedIn(EOS_ProductUserId user){
     EOS_P2P_AcceptConnectionOptions accept{};
     accept.ApiVersion=EOS_P2P_ACCEPTCONNECTION_API_LATEST;
     accept.LocalUserId=uid;accept.RemoteUserId=info->RemoteUserId;accept.SocketId=&socketId;
-    EOS_P2P_AcceptConnection(p2p,&accept);
+    const auto r=EOS_P2P_AcceptConnection(p2p,&accept);
+    if(status(r,true)>1)failResult(r,"connection_failed",true);
   });
   EOS_P2P_AddNotifyPeerConnectionClosedOptions closed{};
   closed.ApiVersion=EOS_P2P_ADDNOTIFYPEERCONNECTIONCLOSED_API_LATEST;
@@ -65,6 +90,11 @@ void loggedIn(EOS_ProductUserId user){
     event("disconnected\n"+userString(info->RemoteUserId));
   });
   if(requestId==EOS_INVALID_NOTIFICATIONID||closedId==EOS_INVALID_NOTIFICATIONID){fail("notifications_unavailable");return;}
+  EOS_P2P_AddNotifyIncomingPacketQueueFullOptions queue{};
+  queue.ApiVersion=EOS_P2P_ADDNOTIFYINCOMINGPACKETQUEUEFULL_API_LATEST;
+  queueId=EOS_P2P_AddNotifyIncomingPacketQueueFull(p2p,&queue,nullptr,[](const EOS_P2P_OnIncomingPacketQueueFullInfo*){
+    fail("eos_packet_limited");
+  });
   EOS_Connect_AddNotifyAuthExpirationOptions auth{};
   auth.ApiVersion=EOS_CONNECT_ADDNOTIFYAUTHEXPIRATION_API_LATEST;
   authId=EOS_Connect_AddNotifyAuthExpiration(connectHandle,&auth,nullptr,[](const EOS_Connect_AuthExpirationCallbackInfo*){loginDevice();});
@@ -80,11 +110,11 @@ void loginDevice(){
   options.ApiVersion=EOS_CONNECT_LOGIN_API_LATEST;options.Credentials=&credentials;options.UserLoginInfo=&user;
   EOS_Connect_Login(connectHandle,&options,nullptr,[](const EOS_Connect_LoginCallbackInfo* result){
     if(result->ResultCode==EOS_Success){loggedIn(result->LocalUserId);return;}
-    if(result->ResultCode!=EOS_InvalidUser){fail("login_failed");return;}
+    if(result->ResultCode!=EOS_InvalidUser){failResult(result->ResultCode,"login_failed");return;}
     EOS_Connect_CreateUserOptions create{};
     create.ApiVersion=EOS_CONNECT_CREATEUSER_API_LATEST;create.ContinuanceToken=result->ContinuanceToken;
     EOS_Connect_CreateUser(connectHandle,&create,nullptr,[](const EOS_Connect_CreateUserCallbackInfo* info){
-      if(info->ResultCode==EOS_Success)loggedIn(info->LocalUserId);else fail("create_user_failed");
+      if(info->ResultCode==EOS_Success)loggedIn(info->LocalUserId);else failResult(info->ResultCode,"create_user_failed");
     });
   });
 }
@@ -94,9 +124,10 @@ static void impl_close(){
   if(p2p){
     if(requestId!=EOS_INVALID_NOTIFICATIONID)EOS_P2P_RemoveNotifyPeerConnectionRequest(p2p,requestId);
     if(closedId!=EOS_INVALID_NOTIFICATIONID)EOS_P2P_RemoveNotifyPeerConnectionClosed(p2p,closedId);
+    if(queueId!=EOS_INVALID_NOTIFICATIONID)EOS_P2P_RemoveNotifyIncomingPacketQueueFull(p2p,queueId);
   }
   if(connectHandle&&authId!=EOS_INVALID_NOTIFICATIONID)EOS_Connect_RemoveNotifyAuthExpiration(connectHandle,authId);
-  requestId=closedId=authId=EOS_INVALID_NOTIFICATIONID;
+  requestId=closedId=authId=queueId=EOS_INVALID_NOTIFICATIONID;
   if(platform)EOS_Platform_Release(platform);
   platform=nullptr;connectHandle=nullptr;p2p=nullptr;uid=nullptr;events.clear();returned.clear();
 }
@@ -104,9 +135,9 @@ static int impl_start(const char* product,const char* sandbox,const char* deploy
   impl_close();
   if(!initialized){
     EOS_InitializeOptions options{};
-    options.ApiVersion=EOS_INITIALIZE_API_LATEST;options.ProductName="ZZAN";options.ProductVersion="1.4.0";
+    options.ApiVersion=EOS_INITIALIZE_API_LATEST;options.ProductName="ZZAN";options.ProductVersion="1.4.1";
     const auto r=EOS_Initialize(&options);
-    if(r!=EOS_Success && r!=EOS_AlreadyConfigured)return 0;
+    if(r!=EOS_Success && r!=EOS_AlreadyConfigured)return status(r);
     initialized=true;
   }
   EOS_Platform_Options options{};
@@ -124,7 +155,7 @@ static int impl_start(const char* product,const char* sandbox,const char* deploy
   device.ApiVersion=EOS_CONNECT_CREATEDEVICEID_API_LATEST;device.DeviceModel="ZZAN Mobile";
   EOS_Connect_CreateDeviceId(connectHandle,&device,nullptr,[](const EOS_Connect_CreateDeviceIdCallbackInfo* info){
     if(info->ResultCode==EOS_Success||info->ResultCode==EOS_DuplicateNotAllowed)loginDevice();
-    else fail("device_id_failed");
+    else failResult(info->ResultCode,"device_id_failed");
   });
   return 1;
 }
@@ -138,7 +169,8 @@ static void impl_tick(){
     EOS_P2P_SocketId incoming{};incoming.ApiVersion=EOS_P2P_SOCKETID_API_LATEST;
     EOS_P2P_ReceivePacketOptions options{};
     options.ApiVersion=EOS_P2P_RECEIVEPACKET_API_LATEST;options.LocalUserId=uid;options.MaxDataSizeBytes=sizeof(bytes);options.RequestedChannel=&channel;
-    if(EOS_P2P_ReceivePacket(p2p,&options,&peer,&incoming,&outChannel,bytes,&size)!=EOS_Success)break;
+    const auto r=EOS_P2P_ReceivePacket(p2p,&options,&peer,&incoming,&outChannel,bytes,&size);
+    if(r!=EOS_Success){if(status(r,true)>1)failResult(r,"receive_failed",true);break;}
     if(size<=sizeof(bytes)&&std::strcmp(socketId.SocketName,incoming.SocketName)==0)event("packet\n"+userString(peer)+"\n"+std::string(bytes,size));
   }
 }
@@ -154,7 +186,7 @@ static int impl_send(const char* peer,const char* text){
   o.ApiVersion=EOS_P2P_SENDPACKET_API_LATEST;o.LocalUserId=uid;o.RemoteUserId=remote;
   o.SocketId=&socketId;o.Channel=0;o.Data=text;o.DataLengthBytes=static_cast<uint32_t>(std::strlen(text));
   o.bAllowDelayedDelivery=EOS_TRUE;o.Reliability=EOS_PR_ReliableOrdered;
-  return EOS_P2P_SendPacket(p2p,&o)==EOS_Success?1:0;
+  return status(EOS_P2P_SendPacket(p2p,&o),true);
 }
 static void impl_disconnect(const char* peer){
   if(!p2p||!uid)return;

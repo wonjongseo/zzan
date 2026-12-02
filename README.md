@@ -1,6 +1,6 @@
 # ZZAN — Party Club
 
-한국식 놀이와 조작형 미니게임을 합친 오프라인 파티 게임. Flutter/GetX + Flame 기반의 iOS/Android 앱. 게임 50종, 한국어/일본어/영어를 제공하는 v1.4.0 다기기 멀티플레이 구현 후보입니다.
+한국식 놀이와 조작형 미니게임을 합친 오프라인 파티 게임. Flutter/GetX + Flame 기반의 iOS/Android 앱. 게임 50종, 한국어/일본어/영어를 제공하는 v1.4.1 다기기 멀티플레이 및 EOS 사용 제한 안내 개선 후보입니다.
 
 - [제품 사양 및 현재 상태](SPEC.md)
 - [출시 체크리스트](docs/RELEASE_CHECKLIST.md)

@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import '../domain/catalog.dart';
 import '../domain/game.dart';
+import 'eos_limits.dart';
 import 'party_link.dart';
 import 'party_round.dart';
 
@@ -35,6 +36,7 @@ class PartyRoom extends ChangeNotifier {
   List<Player> roster=[];
   int me=-1,nextId=1,sequence=0,roundNo=0,lastRevision=-1,revision=0;
   bool closed=false,connecting=false,connected=false,roomStarted=false;
+  EosLimit? eosLimit;
   String invite='',error='',hostPeer='',sessionId=randomToken();
   List<int> queue=[];
   int queueIndex=0;
@@ -49,12 +51,13 @@ class PartyRoom extends ChangeNotifier {
   List<GameDef> get available=>games.where((g)=>PartyRound.gameIds.contains(g.id)&&g.supports(playerCount)).toList();
 
   Future<void> open({String code=''}) async {
-    if(closed||connecting)return;
+    if(closed||connecting||eosLimit!=null)return;
     connecting=true; error=''; _notify();
     try{
-      if(isHost){invite=await link.host(nickname);if(closed)return;connected=true;_publish();}
+      if(isHost){invite=await link.host(nickname);if(closed||eosLimit!=null)return;connected=true;_publish();}
       else{invite=code;await link.join(code);}
-    }catch(_){error='connection_failed';}
+    }on EosLimitException catch(e){_stopForLimit(e.limit);}
+    catch(_){if(eosLimit==null)error='connection_failed';}
     finally{connecting=false;_notify();}
   }
   Future<void> search() async {
@@ -69,14 +72,14 @@ class PartyRoom extends ChangeNotifier {
     try{await link.verify(peer,allow);}catch(_){error='connection_failed';_notify();}
   }
   Future<void> reconnect() async {
-    if(isHost||connected||connecting)return;
+    if(isHost||connected||connecting||eosLimit!=null)return;
     if(link is LanPartyLink){await open(code:invite);}
     else if(link is NearbyPartyLink){await search();}
     else{await open(code:invite);}
   }
 
   void _event(LinkEvent e){
-    if(closed)return;
+    if(closed||eosLimit!=null)return;
     switch(e.type){
       case 'found':discovered[e.peer]=e.data?.toString()??e.peer;break;
       case 'lost':discovered.remove(e.peer);break;
@@ -106,8 +109,22 @@ class PartyRoom extends ChangeNotifier {
       case 'packet':
         if(e.data is Packet)_receive(e.peer,e.data as Packet);
         break;
-      case 'error':error=e.data?.toString()??'connection_failed';break;
+      case 'error':
+        final message=e.data?.toString()??'connection_failed';
+        final limit=EosLimit.fromCode(message);
+        if(limit!=null){_stopForLimit(limit);return;}
+        error=message;break;
     }
+    _notify();
+  }
+  void _stopForLimit(EosLimit limit){
+    if(closed||eosLimit!=null)return;
+    eosLimit=limit;
+    error=limit.code;
+    connected=false;
+    connecting=false;
+    round?.pause();
+    timer.cancel(); // no heartbeat, snapshot, or automatic reconnect traffic
     _notify();
   }
   RoomMember? _member(String peer){
@@ -174,9 +191,10 @@ class PartyRoom extends ChangeNotifier {
     unawaited(()async{await _send(peer,{'type':'reject','reason':reason});await link.disconnect(peer);}());
   }
   Future<void> _send(String peer,Packet p) async {
-    if(closed)return;
+    if(closed||eosLimit!=null)return;
     try{await link.send(peer,{...p,'sender':resumeToken,'seq':++sequence,'session':sessionId});}
-    catch(_){if(!closed){error='connection_failed';_notify();}}
+    on EosLimitException catch(e){_stopForLimit(e.limit);}
+    catch(_){if(!closed&&eosLimit==null){error='connection_failed';_notify();}}
   }
   void _hostInput(int id,Packet p){
     if(p['type']=='heartbeat')return;
@@ -288,13 +306,13 @@ class PartyRoom extends ChangeNotifier {
     _notify();
   }
   void suspend(){
-    if(closed||!foreground)return;foreground=false;
+    if(closed||eosLimit!=null||!foreground)return;foreground=false;
     if(isHost){round?.pause();_publish();}
     else if(connected)unawaited(_send(hostPeer,{'type':'availability','value':false}));
     link.setForeground(false);
   }
   void resumeForeground(){
-    if(closed||foreground)return;foreground=true;link.setForeground(true);
+    if(closed||eosLimit!=null||foreground)return;foreground=true;link.setForeground(true);
     if(isHost){if(!paused)round?.resume();_publish();}
     else if(connected)unawaited(_send(hostPeer,{'type':'availability','value':true}));
   }

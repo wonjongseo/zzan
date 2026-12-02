@@ -6,6 +6,7 @@ import 'dart:ffi';
 import 'dart:io';
 import 'package:ffi/ffi.dart';
 import 'package:flutter/services.dart';
+import 'eos_limits.dart';
 import 'party_link.dart';
 
 typedef _StartNative = Int32 Function(Pointer<Utf8>,Pointer<Utf8>,Pointer<Utf8>,Pointer<Utf8>,Pointer<Utf8>,Pointer<Utf8>);
@@ -32,6 +33,7 @@ class _Api {
 }
 
 class EosPartyLink extends PartyLink {
+  static final retryGate=EosRetryGate();
   static const _enabled=bool.fromEnvironment('ZZAN_EOS_FREE_ONLY');
   static const _product=String.fromEnvironment('ZZAN_EOS_PRODUCT');
   static const _sandbox=String.fromEnvironment('ZZAN_EOS_SANDBOX');
@@ -59,25 +61,63 @@ class EosPartyLink extends PartyLink {
   Timer? timer;
   Completer<String>? login;
   Completer<void>? handshake;
+  EosLimit? _blocked;
   String token='',remote='',local='';
   bool hosting=false,closed=false;
   int id=0;
   final peers=<String>{};
   final fragments=<String,_Fragments>{};
   final pending=<String,DateTime>{};
+  // A limited link is terminal. It must be closed and a new room created
+  // explicitly, rather than silently trying another online transport.
+  void _abortForLimit(EosLimit limit,{bool record=true}){
+    if(closed||_blocked!=null)return;
+    _blocked=limit;
+    if(record)retryGate.record(limit);
+    timer?.cancel();
+    api?.close();api=null;local='';
+    // Deliver the precise reason before ordinary connection-loss callbacks.
+    events.add(LinkEvent('error','',limit.code));
+    for(final peer in peers.toList())_drop(peer);
+    pending.clear();fragments.clear();
+    final error=EosLimitException(limit);
+    if(!(login?.isCompleted??true))login!.completeError(error);
+    if(!(handshake?.isCompleted??true))handshake!.completeError(error);
+  }
+  void _checkLimit(){
+    final limit=_blocked??retryGate.active;
+    if(limit!=null){
+      _abortForLimit(limit,record:false);
+      throw EosLimitException(limit);
+    }
+  }
+  void _checkNativeResult(int result,String fallback){
+    if(result==1)return;
+    final limit=EosLimit.fromNativeStatus(result);
+    if(limit!=null){
+      _abortForLimit(limit);
+      throw EosLimitException(limit);
+    }
+    throw StateError(fallback);
+  }
   Future<String> _start(String label) async {
     if(closed)throw StateError('closed');
+    _checkLimit();
     if(api!=null&&local.isNotEmpty)return local;
     if(!await available()||closed)throw StateError('eos_unavailable');
+    _checkLimit();
     final native=api=_load()!;
-    login=Completer<String>();
     final args=[_product,_sandbox,_deployment,_client,_secret,label].map((s)=>s.toNativeUtf8()).toList();
     try{
-      if(native.start(args[0],args[1],args[2],args[3],args[4],args[5])!=1)throw StateError('eos_unavailable');
+      _checkNativeResult(native.start(args[0],args[1],args[2],args[3],args[4],args[5]),'eos_unavailable');
+    }catch(_){
+      if(api!=null){native.close();api=null;}
+      rethrow;
     }finally{for(final p in args)calloc.free(p);}
+    login=Completer<String>();
     timer=Timer.periodic(const Duration(milliseconds:30),(_)=>_pump());
     try{return await login!.future.timeout(const Duration(seconds:25));}
-    catch(_){timer?.cancel();native.close();api=null;local='';rethrow;}
+    catch(_){timer?.cancel();if(api!=null)native.close();api=null;local='';rethrow;}
   }
 
   @override
@@ -93,20 +133,31 @@ class EosPartyLink extends PartyLink {
     hosting=false;remote=v[1];token=v[2];
     await _start('ZZAN guest');
     handshake=Completer<void>();
-    final retry=Timer.periodic(const Duration(seconds:2),(_){if(!closed&&!handshake!.isCompleted){try{_raw(remote,'hello:$token');}catch(_){}}});
+    // Attach the waiter before sending, since synchronous native limit results
+    // can terminate the handshake immediately.
+    final waiter=handshake!.future.timeout(const Duration(seconds:20));
+    void attempt(){
+      if(closed||_blocked!=null||handshake!.isCompleted)return;
+      try{_raw(remote,'hello:$token');}
+      on EosLimitException { /* terminal error already delivered */ }
+      catch(_){/* bounded retry for ordinary transient connection errors */}
+    }
+    final retry=Timer.periodic(const Duration(seconds:2),(_)=>attempt());
     try{
-      _raw(remote,'hello:$token');
-      await handshake!.future.timeout(const Duration(seconds:20));
+      // The microtask ensures the awaited future has an error handler.
+      scheduleMicrotask(attempt);
+      await waiter;
     }finally{retry.cancel();}
   }
   void _raw(String peer,String message){
+    _checkLimit();
     final native=api;if(native==null||closed)throw StateError('eos_unavailable');
     final p=peer.toNativeUtf8(),m=message.toNativeUtf8();
-    try{if(native.send(p,m)!=1)throw StateError('connection_failed');}
+    try{_checkNativeResult(native.send(p,m),'connection_failed');}
     finally{calloc.free(p);calloc.free(m);}
   }
   void _pump(){
-    final native=api;if(native==null||closed)return;
+    final native=api;if(native==null||closed||_blocked!=null)return;
     native.tick();
     for(var n=0;n<100;n++){
       final p=native.poll();if(p==nullptr)break;
@@ -117,6 +168,8 @@ class EosPartyLink extends PartyLink {
         case 'login':
           local=fields[1];if(!(login?.isCompleted??true))login!.complete(local);break;
         case 'error':
+          final limit=EosLimit.fromCode(fields[1]);
+          if(limit!=null){_abortForLimit(limit);return;}
           if(!(login?.isCompleted??true))login!.completeError(StateError(fields[1]));
           else {for(final peer in peers.toList())_drop(peer);events.add(const LinkEvent('error','','connection_failed'));}
           break;
@@ -124,6 +177,7 @@ class EosPartyLink extends PartyLink {
           _drop(fields[1]);break;
         case 'packet':
           if(fields.length==3)_packet(fields[1],fields[2]);
+          if(_blocked!=null)return;
           break;
       }
     }
@@ -172,6 +226,7 @@ class EosPartyLink extends PartyLink {
   }
   @override
   Future<void> send(String peer,Map<String,dynamic> packet) async {
+    _checkLimit();
     if(!peers.contains(peer))throw StateError('not_connected');
     final bytes=utf8.encode(jsonEncode(packet));
     if(bytes.length>16000)throw StateError('packet_too_large');
