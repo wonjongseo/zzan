@@ -1,0 +1,341 @@
+import 'dart:async';
+import 'dart:math';
+import 'package:flutter/foundation.dart';
+import '../domain/catalog.dart';
+import '../domain/game.dart';
+import 'eos_limits.dart';
+import 'party_link.dart';
+import 'party_round.dart';
+
+class PartyRoom extends ChangeNotifier {
+  PartyRoom(this.link, {required this.isHost, required this.nickname}) {
+    subscription=link.stream.listen(_event);
+    if(isHost){
+      me=0;members[0]=RoomMember(0,nickname,randomToken(),peer:'self',ready:true);
+    }
+    timer=Timer.periodic(const Duration(milliseconds:250), (_) => _tick());
+  }
+  final PartyLink link;
+  final bool isHost;
+  final String nickname;
+  final String resumeToken=randomToken();
+  final members=<int,RoomMember>{};
+  final discovered=<String,String>{};
+  final verification=<String,String>{};
+  final _sequence=<String,int>{};
+  final _pending=<String,DateTime>{};
+  final _seen=<String,String>{};
+  final _heartbeats=<String,DateTime>{};
+  bool foreground=true;
+  DateTime lastHeartbeat=DateTime.now();
+  late StreamSubscription<LinkEvent> subscription;
+  late Timer timer;
+  PartyRound? round;
+  SessionScores? ledger;
+  Packet? state;
+  List<Player> roster=[];
+  int me=-1,nextId=1,sequence=0,roundNo=0,lastRevision=-1,revision=0;
+  bool closed=false,connecting=false,connected=false,roomStarted=false;
+  EosLimit? eosLimit;
+  String invite='',error='',hostPeer='',sessionId=randomToken();
+  List<int> queue=[];
+  int queueIndex=0;
+  DateTime lastSnapshot=DateTime.now();
+  int lastHostPacket=0;
+  bool get paused=>isHost?(!foreground||members.values.any((p)=>!p.online||!p.available)):state?['paused']==true;
+  bool get inRound=>state?['round']!=null;
+  bool get allReady=>members.length>=2&&members.values.every((p)=>p.ready&&p.online&&p.available);
+  bool get isFinished=>state?['round']?['stage']=='result';
+  int get playerCount=>isHost?members.length:roster.length;
+  List<Player> get players=>isHost?members.values.map((p)=>p.player).toList():roster;
+  List<GameDef> get available=>games.where((g)=>PartyRound.gameIds.contains(g.id)&&g.supports(playerCount)).toList();
+
+  Future<void> open({String code=''}) async {
+    if(closed||connecting||eosLimit!=null)return;
+    connecting=true; error=''; _notify();
+    try{
+      if(isHost){invite=await link.host(nickname);if(closed||eosLimit!=null)return;connected=true;_publish();}
+      else{invite=code;await link.join(code);}
+    }on EosLimitException catch(e){_stopForLimit(e.limit);}
+    catch(_){if(eosLimit==null)error='connection_failed';}
+    finally{connecting=false;_notify();}
+  }
+  Future<void> search() async {
+    error='';discovered.clear();_notify();
+    try{await link.discover();}catch(_){error='nearby_unavailable';_notify();}
+  }
+  Future<void> connect(String peer) async{
+    try{await link.connect(peer);}catch(_){error='connection_failed';_notify();}
+  }
+  Future<void> verify(String peer,bool allow) async{
+    verification.remove(peer);_notify();
+    try{await link.verify(peer,allow);}catch(_){error='connection_failed';_notify();}
+  }
+  Future<void> reconnect() async {
+    if(isHost||connected||connecting||eosLimit!=null)return;
+    if(link is LanPartyLink){await open(code:invite);}
+    else if(link is NearbyPartyLink){await search();}
+    else{await open(code:invite);}
+  }
+
+  void _event(LinkEvent e){
+    if(closed||eosLimit!=null)return;
+    switch(e.type){
+      case 'found':discovered[e.peer]=e.data?.toString()??e.peer;break;
+      case 'lost':discovered.remove(e.peer);break;
+      case 'verify':verification[e.peer]=e.data?.toString()??'';break;
+      case 'connected':
+        verification.remove(e.peer);
+        if(isHost){_pending[e.peer]=DateTime.now();}
+        else {
+          if(hostPeer.isNotEmpty&&hostPeer!=e.peer){unawaited(link.disconnect(e.peer));break;}
+          hostPeer=e.peer;
+          unawaited(_send(e.peer,{'type':'join','token':resumeToken,'name':nickname,'version':1}));
+        }
+        break;
+      case 'disconnected':
+        verification.remove(e.peer);discovered.remove(e.peer);
+        _pending.remove(e.peer);_sequence.remove(e.peer);_seen.remove(e.peer);_heartbeats.remove(e.peer);
+        if(isHost){
+          final member=_member(e.peer);
+          if(member!=null){
+            member.peer='';member.ready=false;
+            if(round==null&&!roomStarted)members.remove(member.id);
+            else round?.pause();
+            _publish();
+          }
+        }else if(hostPeer==e.peer){connected=false;hostPeer='';error='host_disconnected';}
+        break;
+      case 'packet':
+        if(e.data is Packet)_receive(e.peer,e.data as Packet);
+        break;
+      case 'error':
+        final message=e.data?.toString()??'connection_failed';
+        final limit=EosLimit.fromCode(message);
+        if(limit!=null){_stopForLimit(limit);return;}
+        error=message;break;
+    }
+    _notify();
+  }
+  void _stopForLimit(EosLimit limit){
+    if(closed||eosLimit!=null)return;
+    eosLimit=limit;
+    error=limit.code;
+    connected=false;
+    connecting=false;
+    round?.pause();
+    timer.cancel(); // no heartbeat, snapshot, or automatic reconnect traffic
+    _notify();
+  }
+  RoomMember? _member(String peer){
+    if(peer.isEmpty)return null;
+    for(final p in members.values)if(p.peer==peer)return p;
+    return null;
+  }
+  void _receive(String peer,Packet p){
+    // Ordered authenticated transport + per-connection monotonic sequences.
+    final sender=p['sender'];final number=p['seq'];
+    if(sender is! String||sender.length>64||number is! int||number<1)return;
+    if(_seen[peer]!=null&&_seen[peer]!=sender)return;
+    if(number<=(_sequence[peer]??0))return;
+    _seen[peer]=sender;_sequence[peer]=number;
+    if(isHost){
+      switch(p['type']){
+        case 'join':_join(peer,p);return;
+        default:break;
+      }
+      final member=_member(peer);
+      if(member==null||p['session']!=sessionId)return;
+      _heartbeats[peer]=DateTime.now();
+      _hostInput(member.id,p);
+    }else{
+      if(peer!=hostPeer)return;
+      if(p['type']=='reject'){error=p['reason']?.toString()??'connection_failed';unawaited(link.disconnect(peer));return;}
+      if(p['type']!='state'||p['snapshot'] is! Map)return;
+      final snap=Map<String,dynamic>.from(p['snapshot'] as Map);
+      final version=snap['revision'];
+      if(version is! int||version<=lastRevision||snap['me'] is! int)return;
+      try{roster=(snap['players'] as List).map((v)=>Player.fromJson(Map<String,dynamic>.from(v as Map))).toList();}
+      catch(_){return;}
+      if(roster.length<1||roster.length>10)return;
+      final newSession=p['session'];
+      if(newSession is! String)return;
+      if(me>=0&&newSession!=sessionId){error='connection_failed';unawaited(link.disconnect(peer));return;}
+      sessionId=newSession;me=snap['me'] as int;lastRevision=version;state=snap;
+      lastHostPacket=DateTime.now().millisecondsSinceEpoch;connected=true;error='';
+      _notify();
+    }
+  }
+  void _join(String peer,Packet p){
+    if(_member(peer)!=null)return;
+    final token=p['token'],name=p['name'];
+    if(p['version']!=1||token is! String||token.length<20||token.length>64||name is! String||name.trim().isEmpty||name.length>28){
+      _reject(peer,'invalid_invite');return;
+    }
+    // A reconnect cannot steal an active seat. The opaque resume token goes
+    // only to the host on an authenticated link and is never in snapshots.
+    for(final member in members.values){
+      if(member.token==token){
+        if(member.online){_reject(peer,'seat_in_use');return;}
+        member.peer=peer;member.ready=true;member.available=true;_heartbeats[peer]=DateTime.now();_pending.remove(peer);
+        if(!paused)round?.resume();
+        _publish();return;
+      }
+    }
+    if(roomStarted||members.length>=10){_reject(peer,'room_full_or_started');return;}
+    final id=nextId++;
+    members[id]=RoomMember(id,name.trim(),token,peer:peer);
+    _heartbeats[peer]=DateTime.now();_pending.remove(peer);_publish();
+  }
+  void _reject(String peer,String reason){
+    unawaited(()async{await _send(peer,{'type':'reject','reason':reason});await link.disconnect(peer);}());
+  }
+  Future<void> _send(String peer,Packet p) async {
+    if(closed||eosLimit!=null)return;
+    try{await link.send(peer,{...p,'sender':resumeToken,'seq':++sequence,'session':sessionId});}
+    on EosLimitException catch(e){_stopForLimit(e.limit);}
+    catch(_){if(!closed&&eosLimit==null){error='connection_failed';_notify();}}
+  }
+  void _hostInput(int id,Packet p){
+    if(p['type']=='heartbeat')return;
+    if(p['type']=='availability'){
+      members[id]?.available=p['value']==true;
+      if(paused)round?.pause();else round?.resume();
+      _publish();return;
+    }
+    if(p['type']=='leave'){
+      if(id!=0){
+        if(!roomStarted){members.remove(id);_publish();}
+        else{members[id]?.peer='';round?.pause();_publish();}
+      }
+      return;
+    }
+    if(p['type']=='ready'&&!roomStarted){
+      members[id]?.ready=p['value']==true;_publish();return;
+    }
+    if(p['type']=='action'&&round!=null&&p['round']==roundNo){
+      if(p['phase'] is! int||p['action'] is! String)return;
+      if(round!.act(id,p['phase'] as int,p['action'] as String,p['value'])||round!.result!=null){
+        _settle();_publish();
+      }
+    }
+  }
+  void ready(bool value){
+    if(me<0||closed||!connected)return;
+    final p={'type':'ready','value':value};
+    if(isHost)_hostInput(me,p);else unawaited(_send(hostPeer,p));
+  }
+  void action(String action,[dynamic value]){
+    final r=state?['round'];
+    if(r is! Map||!connected||closed||r['paused']==true)return;
+    final p={'type':'action','round':state!['roundNo'],'phase':r['phase'],'action':action,'value':value};
+    if(isHost)_hostInput(me,p);else unawaited(_send(hostPeer,p));
+  }
+
+  void start(int id,{int rounds=1}){
+    if(!isHost||!connected||!allReady||roomStarted)return;
+    if(rounds<1||rounds>15)return;
+    final selected=available.where((g)=>g.id==id);
+    if(id!=0&&selected.isEmpty)return;
+    queue=id==0?chooseGames(available,playerCount,rounds,Random()).map((g)=>g.id).toList():[id];
+    if(queue.isEmpty)return;
+    roomStarted=true;ledger=SessionScores(players);queueIndex=0;_startNext();
+  }
+  void _startNext(){
+    roundNo++;round=PartyRound(queue[queueIndex],players);
+    if(paused)round!.pause();_publish();
+  }
+  void next(){
+    if(!isHost||round?.result==null)return;
+    if(queueIndex+1<queue.length){queueIndex++;_startNext();}
+    else reset();
+  }
+  void reset(){
+    if(!isHost)return;
+    round=null;roomStarted=false;queue=[];queueIndex=0;ledger=null;
+    members.removeWhere((id,m)=>!m.online);
+    for(final p in members.values)p.ready=p.id==0;
+    _publish();
+  }
+  void skip(){
+    if(!isHost||round==null||round!.result!=null)return;
+    round!.finish(GameResult(skipped:true));_settle();_publish();
+  }
+  void kick(int id){
+    if(!isHost||id==0||roomStarted)return;
+    final peer=members.remove(id)?.peer;
+    if(peer!=null&&peer.isNotEmpty)unawaited(link.disconnect(peer));
+    _publish();
+  }
+  void _settle(){final r=round?.result;if(r!=null)ledger?.settle(roundNo,r,players);}
+  void _tick(){
+    if(closed)return;
+    if(!isHost){
+      if(!foreground)return;
+      if(connected&&foreground&&DateTime.now().difference(lastHeartbeat).inSeconds>=2){
+        lastHeartbeat=DateTime.now();unawaited(_send(hostPeer,{'type':'heartbeat'}));
+      }
+      if(connected&&DateTime.now().millisecondsSinceEpoch-lastHostPacket>10000){
+        connected=false;error='host_disconnected';
+        final old=hostPeer;hostPeer='';if(old.isNotEmpty)unawaited(link.disconnect(old));_notify();
+      }
+      return;
+    }
+    final current=DateTime.now();
+    for(final p in _heartbeats.entries.where((e)=>current.difference(e.value).inSeconds>15).toList()){
+      _heartbeats.remove(p.key);_event(LinkEvent('disconnected',p.key));unawaited(link.disconnect(p.key));
+    }
+    for(final p in _pending.entries.where((e)=>current.difference(e.value).inSeconds>12).toList()){
+      _pending.remove(p.key);unawaited(link.disconnect(p.key));
+    }
+    if(round?.tick()==true){_settle();_publish();}
+    else if(current.difference(lastSnapshot).inMilliseconds>=1000)_publish();
+  }
+  Packet _snapshot(int id)=>{'revision':revision,'me':id,'roundNo':roundNo,'roomStarted':roomStarted,'queueIndex':queueIndex,'queueLength':queue.length,
+    'players':players.map((p)=>p.toJson()).toList(),'ready':{for(final m in members.values)'${m.id}':m.ready},
+    'online':{for(final m in members.values)'${m.id}':m.online},
+    'scores':ledger?.scores.map((k,v)=>MapEntry('$k',v))??{},
+    'paused':round?.paused??false, 'round':round?.viewFor(id)};
+  void _publish(){
+    if(closed||!isHost||!connected)return;
+    lastSnapshot=DateTime.now();revision++;
+    state=_snapshot(0);
+    for(final m in members.values){
+      if(m.id!=0&&m.online) unawaited(_send(m.peer,{'type':'state','snapshot':_snapshot(m.id)}));
+    }
+    _notify();
+  }
+  void suspend(){
+    if(closed||eosLimit!=null||!foreground)return;foreground=false;
+    if(isHost){round?.pause();_publish();}
+    else if(connected)unawaited(_send(hostPeer,{'type':'availability','value':false}));
+    link.setForeground(false);
+  }
+  void resumeForeground(){
+    if(closed||eosLimit!=null||foreground)return;foreground=true;link.setForeground(true);
+    if(isHost){if(!paused)round?.resume();_publish();}
+    else if(connected)unawaited(_send(hostPeer,{'type':'availability','value':true}));
+  }
+  void _notify(){if(!closed)notifyListeners();}
+  Future<void> shutdown() async {
+    if(closed)return;
+    closed=true;timer.cancel();
+    if(!isHost&&connected&&hostPeer.isNotEmpty){
+      try{await link.send(hostPeer,{'type':'leave','sender':resumeToken,'seq':++sequence,'session':sessionId}).timeout(const Duration(milliseconds:500));}catch(_){}
+    }
+    await subscription.cancel();await link.close();
+  }
+  @override
+  void dispose(){unawaited(shutdown());super.dispose();}
+}
+
+class RoomMember {
+  RoomMember(this.id,this.name,this.token,{required this.peer,this.ready=false});
+  final int id;
+  final String name,token;
+  String peer;
+  bool ready;
+  bool available=true;
+  bool get online=>peer.isNotEmpty;
+  Player get player=>Player(id,name,[0xffd6ff54,0xff7fa1ff,0xffff83a1,0xff6de3b3,0xffffc36e,0xffbe9fff,0xff5bdadf,0xfff99bf8,0xfff1ef8d,0xff9cc3a4][id%10]);
+}

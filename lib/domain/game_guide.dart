@@ -90,9 +90,9 @@ const gameGuides = <int, GameGuide>{
     'Start a hidden stopwatch.|Count five seconds in your head and press STOP without a displayed clock.|The smallest absolute error from five seconds wins.',
   ),
   17: GameGuide(
-    '터치 또는 센서 모드를 선택해요. 기기를 단단히 잡고 안전한 자세로 진행하세요.|6초 동안 TAP을 누르거나, 센서 모드에서는 작은 움직임을 반복해 점수를 올려요.|가장 높은 점수가 승리해요. 센서 연결이 안 되면 터치로 플레이하세요.',
-    'タップかセンサーモードを選びます。端末をしっかり持ちます。|6秒間タップ、または小さな動きで得点。|最高得点が勝ち。センサーが使えない場合はタップで遊べます。',
-    'Choose tap or motion mode and hold the phone safely.|For six seconds, tap or make small controlled motions to score.|Highest score wins. Use taps if motion input is unavailable.',
+    '스와이프 또는 센서 모드를 선택해요. 기기를 단단히 잡고 안전한 자세로 진행하세요.|6초 동안 화면을 좌우로 번갈아 튕기거나, 센서 모드에서는 작은 움직임을 반복해요.|유효한 움직임으로 얻은 점수가 가장 높은 사람이 승리해요. 센서가 안 되면 스와이프로 플레이하세요.',
+    'フリックかセンサーモードを選びます。端末をしっかり持ちます。|6秒間、左右交互にフリックするか、小さな安全な動きで得点。|最高得点が勝ち。センサーが使えない場合は左右フリックで遊べます。',
+    'Choose flick or motion mode and hold the phone safely.|For six seconds, flick left and right alternately or make small controlled motions.|Highest valid movement score wins. Use flicks if motion input is unavailable.',
   ),
   18: GameGuide(
     '1부터 9까지 무작위 배열을 확인해요.|30초 안에 1→2→…→9 순서대로 터치해요. 이미 맞힌 숫자는 체크로 바뀌어요.|오답에는 1초 벌점이 붙어요. 가장 짧은 기록이 승리해요.',
@@ -105,14 +105,14 @@ const gameGuides = <int, GameGuide>{
     'Find the green target in the grid.|For ten seconds, tap only green circles and avoid red crosses as the target changes position.|Score = hits minus twice the errors, minimum zero. Highest wins.',
   ),
   20: GameGuide(
-    '센서 모드 또는 슬라이더 조작을 선택해요.|8초 동안 공이 가운데 녹색 영역에 머물도록 조절해요.|공이 중앙에 있었던 누적 시간이 가장 긴 사람이 승리해요.',
-    'センサーかスライダーを選びます。|8秒間、ボールを中央の緑の範囲に保ちます。|中央にいた累計時間が最長の人が勝ち。',
-    'Choose motion input or the slider controls.|Keep the ball in the center green zone for eight seconds.|The longest accumulated time in the zone wins.',
+    '센서 모드 또는 직접 드래그 모드를 선택해요.|8초 동안 공을 좌우로 밀거나 기기를 살짝 기울여 가운데 녹색 영역에 유지해요. 공은 계속 흔들려요.|공이 중앙에 있었던 누적 시간이 가장 긴 사람이 승리해요.',
+    'センサーかドラッグを選びます。|8秒間、左右にドラッグするか軽く傾けてボールを緑の範囲に保ちます。|中央にいた累計時間が最長の人が勝ち。',
+    'Choose motion input or direct drag.|For eight seconds, drag left or right or gently tilt to keep the drifting ball in the green zone.|The longest accumulated time in the center wins.',
   ),
   21: GameGuide(
-    '룰렛의 칸에 참가자 이름이 표시돼요.|돌리기 버튼을 누르면 룰렛이 회전하고 점점 느려져요.|화살표가 가리키는 참가자가 선택돼요.',
-    'ルーレットに参加者名が並びます。|回すボタンで回転し、徐々に減速。|矢印が指した人が選ばれます。',
-    'Each wedge contains a player’s name.|Press Spin and watch the wheel slow down.|The arrow selects one participant at random.',
+    '룰렛의 칸에 참가자 이름이 표시돼요.|휠을 원하는 방향으로 쓸어 튕겨요. 빠르게 튕기면 더 오래 회전해요. 간편 돌리기도 가능해요.|화살표가 가리키는 참가자가 선택돼요. 방향과 속도는 추첨 확률에 영향을 주지 않아요.',
+    'ルーレットに参加者名が並びます。|好きな方向にフリックして回します。速いほど長く回転。簡単操作も可能。|矢印が指す人を選出。方向や速さで確率は変わりません。',
+    'Player names appear on the wheel.|Flick in either direction; faster gestures spin longer. A quick-spin alternative is available.|The person indicated by the pointer is chosen uniformly; direction and speed do not change the odds.',
   ),
   22: GameGuide(
     '첫 참가자가 폭탄 타이머를 시작해요. 남은 시간은 비밀이에요.|폰을 안전하게 건네고 다음 사람 버튼을 눌러 차례를 바꿔요.|9~24초 사이에 폭탄이 끝나면 그때 화면에 표시된 참가자가 선택돼요.',
@@ -140,14 +140,14 @@ const gameGuides = <int, GameGuide>{
     'A secret number from 1 to 100 is chosen.|Guess a number with the slider; the remaining range shrinks after a miss.|Whoever guesses the exact number wins.',
   ),
   27: GameGuide(
-    '한 사람씩 뚜껑을 목표 선 쪽으로 밀어요.|화면을 위로 스와이프하세요. 빠르게 밀수록 뚜껑이 더 멀리 이동해요.|한 번씩 도전하고 목표와 오차가 가장 작은 사람이 승리해요.',
-    '1人ずつキャップを目標へ弾きます。|上へスワイプ。速いほど遠くに進みます。|1人1回で目標との差が最小の人が勝ち。',
-    'Players take turns flicking the cap toward the marker.|Swipe upward; faster swipes send the cap farther.|Each player gets one shot. Closest to the target wins.',
+    '한 사람씩 아래 병뚜껑에서 시작해 목표를 향해 튕겨요.|뚜껑 위에서 손가락을 위로 쓸어 보내세요. 방향·거리·속도가 도착 지점을 정하고 너무 강하면 지나쳐요.|1인 1회 발사하고 목표와 오차가 가장 작은 사람이 승리해요.',
+    '1人ずつ下のキャップを目標へ弾きます。|キャップから上方向にフリック。方向・距離・速度で着地点が変わり、強すぎると通過します。|1人1ショットで目標との差が最小の人が勝ち。',
+    'Players take turns flicking the cap from the bottom toward the target.|Swipe upward from the cap. Direction, distance and speed determine the landing; too hard can overshoot.|Each player gets one shot. Closest to the target wins.',
   ),
   28: GameGuide(
-    '14면 주령구를 굴릴 참가자를 확인해요.|굴리기 버튼을 눌러 무작위 면과 가벼운 미션을 공개해요.|미션은 자발적으로 완료하거나 건너뛰세요. 음주나 벌칙은 강제하지 않아요.',
-    '14面サイコロを振る人を確認。|振るボタンで面と任意のミッションを公開。|ミッションは自由に実行・パス。飲酒や罰を強制しません。',
-    'Check whose turn it is to roll the fourteen-sided die.|Roll to reveal a random face and a friendly optional challenge.|Complete it if you want or pass; drinking or penalties are never required.',
+    '14면 주령구를 굴릴 참가자를 확인해요.|손가락으로 주사위를 튕기면 굴러가며 무작위 면과 가벼운 미션을 공개해요. 간편 굴리기도 가능해요.|미션은 자발적으로 완료하거나 건너뛰세요. 음주나 벌칙은 강제하지 않아요.',
+    '14面サイコロを振る人を確認。|指で弾くと転がり、ランダムな面と任意のミッションを公開。簡単操作も可能。|ミッションは自由に実行・パス。飲酒や罰を強制しません。',
+    'Check whose turn it is to roll the fourteen-sided die.|Flick it to roll and reveal a random face and a friendly optional challenge; quick roll is available.|Complete it if you want or pass; drinking or penalties are never required.',
   ),
   29: GameGuide(
     '모든 참가자가 자신 이외의 한 명을 선택해요.|모두 선택하면 체인 따라가기를 눌러요. 앱이 임의의 출발점과 이동 횟수를 정해 연결을 따라가요.|마지막에 도착한 사람이 선정돼요.',
@@ -155,9 +155,9 @@ const gameGuides = <int, GameGuide>{
     'Everyone selects one other player.|After all choices, follow the chain from a random start for a random number of steps.|The final reached player is selected.',
   ),
   30: GameGuide(
-    '가상의 컵과 숨겨진 침몰 한계가 정해져요.|차례마다 +3, +7 또는 +12ml를 선택해 물을 더해요. 컵이 차오르는 모습을 보면서 조절하세요.|숨겨진 한계를 넘긴 참가자가 패배해요.',
-    '仮想カップに隠れた沈没ラインがあります。|順番に3、7、12mlを追加し、水位を見て調整。|隠れたラインを超えた人が負け。',
-    'A virtual cup has a hidden sinking threshold.|On each turn add 3, 7 or 12 ml and watch the water rise.|The player who crosses the hidden threshold loses.',
+    '가상의 컵과 숨겨진 침몰 한계가 정해져요.|컵을 누르고 있으면 3ml부터 최대 12ml까지 차오르고 손을 떼면 그 양이 확정돼요.|숨겨진 한계를 넘긴 참가자가 패배해요.',
+    '仮想カップに隠れた沈没ラインがあります。|カップを押し続けると3〜12mlまで水が増え、指を離して確定。|隠れたラインを超えた人が負け。',
+    'A virtual cup has a hidden sinking threshold.|Hold the cup to pour from 3 up to 12 ml; release to commit the amount.|The player who crosses the hidden threshold loses.',
   ),
   31: GameGuide(
     '차례대로 휴대폰을 받아 자신의 비밀 카드만 확인해요. 한 사람만 제시어를 모릅니다.|제시어를 직접 말하지 않고 60초 동안 힌트를 나누고 토론해요. 다른 사람 몰래 투표하세요.|라이어를 맞히면 시민이 승리, 못 맞히면 라이어가 승리해요. 동점이면 다시 투표해요.',

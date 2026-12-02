@@ -8,11 +8,13 @@ import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../domain/game.dart';
+import 'audio_palette.dart';
 
 class AppSettings extends GetxController {
   AppSettings(this.prefs);
   final SharedPreferences prefs;
   final locale = 'ko'.obs;
+  final musicTheme = 'auto'.obs;
   final haptic = true.obs, sfx = true.obs, bgm = true.obs, reduced = false.obs;
   final strength = 1.0.obs, volume = 0.75.obs, musicVolume = 0.35.obs;
   final favorites = <int>{}.obs;
@@ -22,6 +24,8 @@ class AppSettings extends GetxController {
   void onInit() {
     super.onInit();
     locale.value = prefs.getString('locale') ?? 'ko';
+    final savedTheme = prefs.getString('musicTheme') ?? 'auto';
+    musicTheme.value = musicThemes.contains(savedTheme) ? savedTheme : 'auto';
     haptic.value = prefs.getBool('haptic') ?? true;
     sfx.value = prefs.getBool('sfx') ?? true;
     bgm.value = prefs.getBool('bgm') ?? true;
@@ -44,6 +48,12 @@ class AppSettings extends GetxController {
     locale.value = value;
     prefs.setString('locale', value);
     Get.updateLocale(Locale(value));
+  }
+
+  void setMusicTheme(String theme) {
+    if (theme != 'auto' && !musicThemes.contains(theme)) return;
+    musicTheme.value = theme;
+    prefs.setString('musicTheme', theme);
   }
 
   void toggle(String key, RxBool field, bool value) {
@@ -119,6 +129,11 @@ class FeedbackService extends GetxService with WidgetsBindingObserver {
   int _lastTap = -1000, _lastTick = -1000, _serial = 0;
   bool _foreground = true;
   bool _musicRequested = false;
+  int _gameId = 0;
+  int _previewIndex = 0;
+  final Map<String, int> _occurrences = {};
+  Timer? _previewTimer;
+  bool _previewing = false;
   final List<Worker> _workers = [];
   @override
   void onInit() {
@@ -126,12 +141,18 @@ class FeedbackService extends GetxService with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _workers.add(
       ever(settings.bgm, (_) {
-        if (_musicRequested) unawaited(_applyMusic());
+        if (_musicRequested || _previewing) unawaited(_applyMusic());
       }),
     );
     _workers.add(
       ever(settings.musicVolume, (_) {
-        if (_musicRequested && settings.bgm.value) unawaited(_applyMusic());
+        if ((_musicRequested || _previewing) && settings.bgm.value)
+          unawaited(_applyMusic());
+      }),
+    );
+    _workers.add(
+      ever(settings.musicTheme, (_) {
+        if (_musicRequested || _previewing) unawaited(_applyMusic());
       }),
     );
     _workers.add(
@@ -154,7 +175,25 @@ class FeedbackService extends GetxService with WidgetsBindingObserver {
     }
   }
 
-  Future<void> emit(FeedbackKind kind) async {
+  Future<bool> speakTutorial(String text, String locale) => _foreground
+      ? _call('speak', {'text': text, 'locale': locale})
+      : Future.value(false);
+
+  Future<void> stopNarration() async {
+    await _call('stopSpeech');
+  }
+
+  void setGame(int gameId) {
+    _gameId = gameId;
+    _occurrences.clear();
+    _previewTimer?.cancel();
+    if (_previewing) {
+      _previewing = false;
+      unawaited(_applyMusic());
+    }
+  }
+
+  Future<void> emit(FeedbackKind kind, {String? cue, double gain = 1}) async {
     if (!_foreground) return;
     final now = _clock.elapsedMilliseconds;
     // Coalesce a physical pointer-down and its semantic button callback.
@@ -171,10 +210,16 @@ class FeedbackService extends GetxService with WidgetsBindingObserver {
       unawaited(_haptic(kind));
     }
     if (settings.sfx.value && settings.volume.value > 0) {
+      final occurrence = _occurrences.update(
+        kind.name,
+        (n) => n + 1,
+        ifAbsent: () => 0,
+      );
       unawaited(
         _call('sound', {
           'kind': kind.name,
-          'volume': settings.volume.value.clamp(0.0, 1.0),
+          'sample': resolveSound(kind.name, _gameId, occurrence, cue: cue),
+          'volume': (settings.volume.value * gain).clamp(0.0, 1.0),
         }),
       );
     }
@@ -215,8 +260,25 @@ class FeedbackService extends GetxService with WidgetsBindingObserver {
   Future<bool> previewSound() async {
     if (!_foreground || !settings.sfx.value || settings.volume.value <= 0)
       return false;
+    const samples = [
+      'correct',
+      'dice',
+      'clap',
+      'flick',
+      'land',
+      'card',
+      'pour',
+      'splash',
+      'celebration',
+      'bomb',
+    ];
+    final sample = samples[_previewIndex++ % samples.length];
     visual.value = FeedbackEvent(FeedbackKind.correct, ++_serial);
-    return _call('sound', {'kind': 'correct', 'volume': settings.volume.value});
+    return _call('sound', {
+      'kind': 'correct',
+      'sample': sample,
+      'volume': settings.volume.value,
+    });
   }
 
   /// The native backends load missing sounds on demand as well as prewarming.
@@ -224,24 +286,58 @@ class FeedbackService extends GetxService with WidgetsBindingObserver {
     await _call('prepare');
   }
 
-  Future<void> _applyMusic() async {
-    await _call('music', {
-      'enabled': _foreground && _musicRequested && settings.bgm.value,
+  Future<bool> _applyMusic() async {
+    final enabled =
+        _foreground &&
+        settings.bgm.value &&
+        (_previewing || (_musicRequested && gameAllowsMusic(_gameId)));
+    return _call('music', {
+      'enabled': enabled,
+      'track': resolveMusic(_gameId, settings.musicTheme.value),
       'volume': settings.musicVolume.value.clamp(0.0, 1.0),
     });
   }
 
+  Future<bool> previewMusic() async {
+    if (!_foreground ||
+        !settings.bgm.value ||
+        settings.musicVolume.value <= 0 ||
+        _musicRequested)
+      return false;
+    _previewTimer?.cancel();
+    _previewing = true;
+    _previewTimer = Timer(const Duration(seconds: 6), () {
+      _previewing = false;
+      unawaited(_applyMusic());
+    });
+    return _applyMusic();
+  }
+
+  Future<void> stopMusicPreview() async {
+    if (!_previewing) return;
+    _previewTimer?.cancel();
+    _previewing = false;
+    await _applyMusic();
+  }
+
   Future<void> startMusic() async {
+    unawaited(stopNarration());
+    _previewTimer?.cancel();
+    _previewing = false;
     _musicRequested = true;
     await _applyMusic();
   }
 
   Future<void> stopMusic() async {
+    _previewTimer?.cancel();
+    _previewing = false;
     _musicRequested = false;
-    await _call('music', {'enabled': false, 'volume': 0.0});
+    await _applyMusic();
   }
 
   Future<void> stop() async {
+    _previewTimer?.cancel();
+    _previewing = false;
     _musicRequested = false;
     await _call('stop');
   }

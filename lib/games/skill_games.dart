@@ -1,15 +1,18 @@
 import 'dart:async';
 import 'dart:math';
+
 import 'package:flame/components.dart' hide Timer;
 import 'package:flame/events.dart';
 import 'package:flame/game.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:sensors_plus/sensors_plus.dart';
+
 import '../core/l10n.dart';
 import '../core/services.dart';
 import '../domain/game.dart';
 import 'game_base.dart';
+import '../ui/gesture_boards.dart';
 
 class SkillGame extends StatefulWidget {
   const SkillGame(this.context, {super.key});
@@ -33,7 +36,9 @@ class _SkillGameState extends GameState<SkillGame> {
       lit = -1;
   List<int> sequence = [], numbers = [];
   bool sensorAvailable = true;
-  double ball = 0, stable = 0;
+  double ball = 0, stable = 0, drift = 0;
+  int lastSwipe = 0;
+  double shakeOffset = 0;
   final watch = Stopwatch();
   TargetFlame? flame;
   final colorValues = [
@@ -64,10 +69,13 @@ class _SkillGameState extends GameState<SkillGame> {
     lit = -1;
     ball = 0;
     stable = 0;
+    drift = 0;
+    lastSwipe = 0;
+    shakeOffset = 0;
     tilt = false;
     showMemory = false;
     numbers = List.generate(9, (i) => i + 1)..shuffle(rng);
-    sequence = List.generate(5, (_) => rng.nextInt(9));
+    sequence = List.generate(ctx.challenge ? 7 : 5, (_) => rng.nextInt(9));
     ink = rng.nextInt(4);
     word = rng.nextInt(4);
     target = rng.nextInt(9);
@@ -119,21 +127,21 @@ class _SkillGameState extends GameState<SkillGame> {
         clock(10, () => finishPlayer(10000));
         break;
       case 12:
-        clock(5, () => finishPlayer(count));
+        clock(ctx.challenge ? 3 : 5, () => finishPlayer(count));
         break;
       case 13:
         refresh(
           () => flame = TargetFlame(rng, () {
             if (active && !ended) {
               refresh(() => count++);
-              tap();
+              feedback.emit(FeedbackKind.impact, cue: 'hit');
             }
-          }),
+          }, challenge: ctx.challenge),
         );
         clock(8, () => finishPlayer(count));
         break;
       case 14:
-        clock(12, () => finishPlayer(count));
+        clock(ctx.challenge ? 8 : 12, () => finishPlayer(count));
         break;
       case 15:
         refresh(() => showMemory = true);
@@ -143,7 +151,7 @@ class _SkillGameState extends GameState<SkillGame> {
         clock(20, () => finishPlayer(15000));
         break;
       case 17:
-        clock(6, () => finishPlayer(count));
+        clock(ctx.challenge ? 4 : 6, () => finishPlayer(count));
         if (tilt) {
           try {
             subscriptions.add(
@@ -156,7 +164,7 @@ class _SkillGameState extends GameState<SkillGame> {
                       ..reset()
                       ..start();
                     refresh(() => count++);
-                    tap();
+                    feedback.emit(FeedbackKind.impact, cue: 'shake');
                   }
                 },
                 onError: (_) {
@@ -176,12 +184,12 @@ class _SkillGameState extends GameState<SkillGame> {
         }
         break;
       case 18:
-        clock(30, () => finishPlayer(30000 + errors * 1000));
+        clock(ctx.challenge ? 20 : 30, () => finishPlayer((ctx.challenge ? 20000 : 30000) + errors * 1000));
         break;
       case 19:
         clock(10, () => finishPlayer(max(0, count - errors * 2)));
         timers.add(
-          Timer.periodic(const Duration(milliseconds: 500), (t) {
+          Timer.periodic(Duration(milliseconds: ctx.challenge ? 320 : 500), (t) {
             if (!mounted || !active || paused) return;
             refresh(() => target = rng.nextInt(9));
           }),
@@ -193,7 +201,17 @@ class _SkillGameState extends GameState<SkillGame> {
           Timer.periodic(const Duration(milliseconds: 100), (t) {
             if (!active || paused) return;
             refresh(() {
-              ball = (ball + (rng.nextDouble() - .5) * .15).clamp(-1, 1);
+              if (!tilt) {
+                drift = (drift + (rng.nextDouble() - .5) * (ctx.challenge ? .23 : .14)).clamp(
+                  -.19,
+                  .19,
+                );
+                // Sustained unstable motion, not a slider whose center always wins.
+                ball = (ball + drift + (rng.nextDouble() - .5) * (ctx.challenge ? .08 : .045)).clamp(
+                  -1,
+                  1,
+                );
+              }
               if (ball.abs() < .24) stable += 100;
             });
           }),
@@ -233,11 +251,11 @@ class _SkillGameState extends GameState<SkillGame> {
         sequenceIndex = 0;
         lit = -1;
       });
-      clock(15, () => finishPlayer(count));
+      clock(ctx.challenge ? 12 : 15, () => finishPlayer(count));
       return;
     }
     refresh(() => lit = sequence[sequenceIndex]);
-    feedback.emit(FeedbackKind.tick);
+    feedback.emit(FeedbackKind.tick, cue: 'note${sequence[sequenceIndex]}');
     later(const Duration(milliseconds: 550), () {
       refresh(() => lit = -1);
       later(const Duration(milliseconds: 170), () {
@@ -270,9 +288,139 @@ class _SkillGameState extends GameState<SkillGame> {
           style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 22),
         ),
       );
+  Widget shakeArena() => arena(
+    header: Column(
+      children: [
+        currentPlayer(),
+        const SizedBox(height: 6),
+        heading(
+          '$seconds s · $count',
+          detail: tilt
+              ? tx('작고 안전하게 움직이세요', '小さく安全に動かそう', 'Small safe movements')
+              : tx(
+                  '손가락을 좌우로 번갈아 튕기세요',
+                  '左右交互にフリック',
+                  'Flick left and right alternately',
+                ),
+        ),
+      ],
+    ),
+    board: FlickSurface(
+      key: const ValueKey('shake-flick-arena'),
+      enabled: !tilt,
+      onDrag: (f) => refresh(() => shakeOffset = (f.dx * 150).clamp(-75, 75)),
+      onCancel: () => refresh(() => shakeOffset = 0),
+      onFlick: (f) {
+        refresh(() {
+          shakeOffset = 0;
+          if (f.horizontal && f.direction != lastSwipe) {
+            lastSwipe = f.direction;
+            count++;
+            feedback.emit(FeedbackKind.impact, cue: 'shake');
+          }
+        });
+      },
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(26),
+        child: ColoredBox(
+          color: const Color(0xff29304d),
+          child: Center(
+            child: Transform.translate(
+              offset: Offset(shakeOffset, 0),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    tilt ? Icons.vibration : Icons.swap_horiz_rounded,
+                    size: 72,
+                    color: const Color(0xff72dfef),
+                  ),
+                  Text(
+                    '$count',
+                    style: const TextStyle(
+                      fontSize: 48,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  Text(
+                    tilt
+                        ? tx('센서 모드', 'センサー', 'Motion')
+                        : lastSwipe > 0
+                        ? tx('다음: 왼쪽', '次は左', 'Next: left')
+                        : lastSwipe < 0
+                        ? tx('다음: 오른쪽', '次は右', 'Next: right')
+                        : tx('어느 쪽이든 시작', 'どちらからでも', 'Either direction'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+    footer: gestureHint(
+      tilt
+          ? tx(
+              '기기를 단단히 잡으세요.',
+              '端末をしっかり持って。',
+              'Keep a firm grip on your phone.',
+            )
+          : tx(
+              '같은 방향을 연속으로 튕기면 점수가 오르지 않아요.',
+              '同じ方向を連続しても加点されません。',
+              'Only alternating flicks count.',
+            ),
+    ),
+  );
+
+  Widget balanceArena() => arena(
+    header: Column(
+      children: [
+        currentPlayer(),
+        const SizedBox(height: 6),
+        heading(
+          '$seconds s',
+          detail:
+              '${(stable / 1000).toStringAsFixed(1)} s · ${tx('중앙 유지', '中央キープ', 'Centered')}',
+        ),
+      ],
+    ),
+    board: LayoutBuilder(
+      builder: (_, box) => GestureDetector(
+        key: const ValueKey('balance-drag-arena'),
+        behavior: HitTestBehavior.opaque,
+        onHorizontalDragUpdate: tilt
+            ? null
+            : (d) {
+                final previous = ball;
+                refresh(() {
+                  ball = (ball + d.delta.dx / max(1.0, box.maxWidth) * 2.5)
+                      .clamp(-1.0, 1.0);
+                  drift *= .65;
+                });
+                if (previous.abs() >= .24 && ball.abs() < .24) {
+                  feedback.emit(FeedbackKind.tick, cue: 'hit', gain: .6);
+                }
+              },
+        child: BalanceTrack(ball: ball),
+      ),
+    ),
+    footer: gestureHint(
+      tilt
+          ? tx('기기를 살짝 기울여 공을 조절하세요.', '端末を軽く傾けて調整。', 'Tilt the phone gently.')
+          : tx(
+              '공을 화면에서 직접 좌우로 밀어 가운데 초록 영역에 유지하세요.',
+              '画面でボールを左右に動かし、緑の範囲に保ちます。',
+              'Drag the ball left or right to keep it in the green zone.',
+            ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final id = ctx.game.id;
+    if (active && id == 17) return shakeArena();
+    if (active && id == 20) return balanceArena();
     return layout([
       currentPlayer(),
       if (!active) ...[
@@ -394,7 +542,7 @@ class _SkillGameState extends GameState<SkillGame> {
                             finishPlayer(count);
                             return;
                           }
-                          tap();
+                          feedback.emit(FeedbackKind.tap, cue: 'note$i');
                           refresh(() {
                             count++;
                             sequenceIndex++;
@@ -419,21 +567,6 @@ class _SkillGameState extends GameState<SkillGame> {
                 tx('정지', '停止', 'STOP'),
                 () => finishPlayer((watch.elapsedMilliseconds - 5000).abs()),
               ),
-            ],
-          ),
-          17 => Column(
-            children: [
-              heading(
-                '$count',
-                detail: tilt
-                    ? tx('작게 흔들기', '小さく振る', 'Small safe movements')
-                    : tx('터치 모드', 'タップモード', 'Tap mode'),
-              ),
-              if (!tilt)
-                action('TAP', () {
-                  tap();
-                  refresh(() => count++);
-                }),
             ],
           ),
           18 => tiles(
@@ -473,41 +606,7 @@ class _SkillGameState extends GameState<SkillGame> {
               }
             }, color: i == target ? Colors.green : Colors.red.shade800),
           ),
-          _ => Column(
-            children: [
-              card(
-                LayoutBuilder(
-                  builder: (context, size) => SizedBox(
-                    height: 150,
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        Container(
-                          width: 72,
-                          color: Colors.green.withValues(alpha: .2),
-                        ),
-                        Align(
-                          alignment: Alignment(ball, 0),
-                          child: const CircleAvatar(
-                            radius: 22,
-                            backgroundColor: Color(0xffD6FF54),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              Text('${stable.round()} ms'),
-              if (!tilt)
-                Slider(
-                  min: -1,
-                  max: 1,
-                  value: ball,
-                  onChanged: (v) => refresh(() => ball = v),
-                ),
-            ],
-          ),
+          _ => const SizedBox.shrink(),
         },
       ],
     ]);
@@ -515,7 +614,8 @@ class _SkillGameState extends GameState<SkillGame> {
 }
 
 class TargetFlame extends FlameGame {
-  TargetFlame(this.random, this.onHit);
+  TargetFlame(this.random, this.onHit, {this.challenge = false});
+  final bool challenge;
   final Random random;
   final VoidCallback onHit;
   @override
@@ -523,25 +623,26 @@ class TargetFlame extends FlameGame {
   @override
   Future<void> onLoad() async {
     await super.onLoad();
-    add(MovingTarget(random, onHit));
+    add(MovingTarget(random, onHit, challenge: challenge));
   }
 }
 
 class MovingTarget extends CircleComponent
     with TapCallbacks, HasGameReference<TargetFlame> {
-  MovingTarget(this.random, this.hit)
+  MovingTarget(this.random, this.hit, {this.challenge = false})
     : super(
-        radius: 25,
+        radius: challenge ? 19 : 25,
         anchor: Anchor.center,
         paint: Paint()..color = const Color(0xffD6FF54),
       );
   final Random random;
   final VoidCallback hit;
+  final bool challenge;
   double time = 0;
   @override
   void update(double dt) {
     super.update(dt);
-    time += dt;
+    time += dt * (challenge ? 1.5 : 1);
     final w = max(0.0, game.size.x - 60), h = max(0.0, game.size.y - 60);
     position = Vector2(
       30 + w * (.5 + .45 * sin(time * 2.9)),

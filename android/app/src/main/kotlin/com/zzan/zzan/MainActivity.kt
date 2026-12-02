@@ -5,7 +5,10 @@ import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.media.SoundPool
 import android.os.Build
+import android.os.SystemClock
 import android.os.VibrationEffect
+import android.speech.tts.TextToSpeech
+import java.util.Locale
 import android.os.Vibrator
 import android.os.VibratorManager
 import io.flutter.FlutterInjector
@@ -16,15 +19,25 @@ import java.io.File
 import kotlin.math.roundToInt
 
 class MainActivity : FlutterActivity() {
-    private val effects = setOf("tap", "tick", "impact", "correct", "wrong", "countdown", "heartbeat", "reveal", "finish", "celebration")
+    private var nearbyBridge: NearbyBridge? = null
+    private val effects = setOf(
+        "tap", "tick", "impact", "correct", "wrong", "countdown", "heartbeat", "reveal", "finish", "celebration",
+        "tap_alt", "tick_alt", "impact_alt", "correct_alt", "wrong_alt", "reveal_alt", "celebration_alt",
+        "clap", "ratchet", "flick", "land", "dice", "spin", "card", "pour", "splash", "bomb", "shake", "hit", "ready"
+    ) + (0..8).map { "note$it" }
+    private val tracks = setOf("party_retro", "party_arcade", "party_groove", "party_mystery", "party_chill")
     private val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME)
         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
     private var sounds: SoundPool? = null
     private val sampleIds = mutableMapOf<String, Int>()
     private val loaded = mutableSetOf<Int>()
-    private val pending = mutableMapOf<Int, Float>()
+    private data class PendingSound(val volume: Float, val priority: Int, val deadline: Long)
+    private val pending = mutableMapOf<Int, PendingSound>()
     private var musicPlayer: MediaPlayer? = null
+    private var musicTrack: String? = null
     private var foreground = false
+    private var speech: TextToSpeech? = null
+    private var speechReady = false
 
     @Suppress("DEPRECATION")
     private val vibrator: Vibrator
@@ -36,23 +49,48 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        nearbyBridge = NearbyBridge(this, flutterEngine.dartExecutor.binaryMessenger)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.zzan/eos_bootstrap")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "prepare") { result.notImplemented(); return@setMethodCallHandler }
+                try {
+                    System.loadLibrary("EOSSDK")
+                    val cls = Class.forName("com.epicgames.mobile.eossdk.EOSSDK")
+                    val init = cls.methods.first { it.name == "init" && it.parameterTypes.size == 1 &&
+                        it.parameterTypes[0].isAssignableFrom(javaClass) }
+                    init.invoke(null, this)
+                    result.success(true)
+                } catch (_: Throwable) { result.success(false) }
+            }
+        if (speech == null) {
+            speech = TextToSpeech(applicationContext) { status ->
+                speechReady = status == TextToSpeech.SUCCESS
+            }
+        }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.zzan/feedback")
             .setMethodCallHandler { call, result ->
                 try {
                     when (call.method) {
                         "prepare" -> { prepareSounds(); result.success(true) }
+                        "speak" -> result.success(speakTutorial(
+                            call.argument<String>("text") ?: "",
+                            call.argument<String>("locale") ?: "ko-KR"))
+                        "stopSpeech" -> { speech?.stop(); result.success(true) }
                         "stop" -> { stopFeedback(); result.success(true) }
                         "stopHaptics" -> { vibrator.cancel(); result.success(true) }
                         "stopSounds" -> { stopSounds(); result.success(true) }
                         "sound" -> {
                             val kind = call.argument<String>("kind") ?: "tap"
                             val volume = (call.argument<Double>("volume") ?: .75).toFloat().coerceIn(0f, 1f)
-                            result.success(playSound(kind, volume))
+                            val sample = call.argument<String>("sample") ?: kind
+                            val priority = if (kind in setOf("finish", "celebration", "reveal", "wrong")) 3 else 1
+                            result.success(playSound(if (sample in effects) sample else kind, volume, priority))
                         }
                         "music" -> {
                             val enabled = call.argument<Boolean>("enabled") ?: false
                             val volume = (call.argument<Double>("volume") ?: .35).toFloat().coerceIn(0f, 1f)
-                            result.success(playMusic(enabled, volume))
+                            val track = call.argument<String>("track") ?: "party_retro"
+                            result.success(playMusic(enabled, volume, track))
                         }
                         "play" -> {
                             val strength = (call.argument<Double>("strength") ?: 1.0).coerceIn(0.0, 1.0)
@@ -67,26 +105,28 @@ class MainActivity : FlutterActivity() {
             }
     }
 
-    private fun assetKey(name: String): String =
-        FlutterInjector.instance().flutterLoader().getLookupKeyForAsset("assets/audio/$name.wav")
+    private fun assetKey(name: String, extension: String = "wav"): String =
+        FlutterInjector.instance().flutterLoader().getLookupKeyForAsset("assets/audio/$name.$extension")
 
     // APK packaging normally leaves WAV uncompressed; use a private cache file
     // as a fallback if a packaging configuration compresses the asset.
-    private fun cacheAsset(name: String): File {
-        val file = File(cacheDir, "zzan_110_$name.wav")
-        if (!file.exists()) assets.open(assetKey(name)).use { input -> file.outputStream().use { input.copyTo(it) } }
+    private fun cacheAsset(name: String, extension: String = "wav"): File {
+        val file = File(cacheDir, "zzan_120_$name.$extension")
+        if (!file.exists()) assets.open(assetKey(name, extension)).use { input -> file.outputStream().use { input.copyTo(it) } }
         return file
     }
 
     private fun ensurePool(): SoundPool {
         sounds?.let { return it }
-        val pool = SoundPool.Builder().setMaxStreams(6).setAudioAttributes(attributes).build()
+        val pool = SoundPool.Builder().setMaxStreams(8).setAudioAttributes(attributes).build()
         pool.setOnLoadCompleteListener { p, id, status ->
             if (sounds !== p) return@setOnLoadCompleteListener
             if (status == 0) {
                 loaded.add(id)
-                val volume = pending.remove(id)
-                if (volume != null && foreground) p.play(id, volume, volume, 1, 0, 1f)
+                val sound = pending.remove(id)
+                if (sound != null && foreground && SystemClock.uptimeMillis() <= sound.deadline) {
+                    p.play(id, sound.volume, sound.volume, sound.priority, 0, 1f)
+                }
             } else {
                 pending.remove(id)
                 sampleIds.entries.removeAll { it.value == id }
@@ -107,31 +147,37 @@ class MainActivity : FlutterActivity() {
 
     private fun prepareSounds() { for (name in effects) { try { sample(name) } catch (_: Exception) {} } }
 
-    private fun playSound(name: String, volume: Float): Boolean {
+    private fun playSound(name: String, volume: Float, priority: Int): Boolean {
         if (!foreground || volume <= 0f) return true
         if (name !in effects) return false
         val id = sample(name)
         if (id == 0) return false
-        if (id !in loaded) { pending[id] = volume; return true }
+        if (id !in loaded) { pending[id] = PendingSound(volume, priority, SystemClock.uptimeMillis() + (if (priority > 1) 700L else 250L)); return true }
         ensurePool().autoResume()
-        return ensurePool().play(id, volume, volume, 1, 0, 1f) != 0
+        return ensurePool().play(id, volume, volume, priority, 0, 1f) != 0
     }
 
-    private fun playMusic(enabled: Boolean, volume: Float): Boolean {
+    private fun playMusic(enabled: Boolean, volume: Float, track: String): Boolean {
         if (!enabled || !foreground) {
             musicPlayer?.let { if (it.isPlaying) it.pause(); it.seekTo(0) }
             return true
+        }
+        val selected = if (track in tracks) track else "party_retro"
+        if (musicTrack != selected) {
+            musicPlayer?.release()
+            musicPlayer = null
         }
         val player = musicPlayer ?: run {
             val created = MediaPlayer()
             try {
                 created.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME)
                     .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
-                try { assets.openFd(assetKey("party")).use { created.setDataSource(it.fileDescriptor, it.startOffset, it.length) } }
-                catch (_: Exception) { created.setDataSource(cacheAsset("party").absolutePath) }
+                try { assets.openFd(assetKey(selected, "m4a")).use { created.setDataSource(it.fileDescriptor, it.startOffset, it.length) } }
+                catch (_: Exception) { created.setDataSource(cacheAsset(selected, "m4a").absolutePath) }
                 created.isLooping = true
                 created.prepare()
                 musicPlayer = created
+                musicTrack = selected
             } catch (e: Exception) { created.release(); throw e }
             created
         }
@@ -151,11 +197,27 @@ class MainActivity : FlutterActivity() {
         loaded.clear()
     }
 
+    private fun speakTutorial(text: String, tag: String): Boolean {
+        val engine = speech ?: return false
+        if (!speechReady || !foreground || text.isBlank() || tag !in setOf("ko-KR", "ja-JP", "en-US")) return false
+        val lang = Locale.forLanguageTag(tag)
+        // Never select a cloud voice: tutorials must work offline.
+        val voice = engine.voices?.filter {
+            it.locale.language == lang.language && !it.isNetworkConnectionRequired &&
+                !(it.features?.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) ?: false)
+        }?.sortedByDescending { it.locale.country == lang.country }?.firstOrNull() ?: return false
+        if (engine.setVoice(voice) != TextToSpeech.SUCCESS) return false
+        engine.setSpeechRate(.95f)
+        return engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "tutorial") == TextToSpeech.SUCCESS
+    }
+
     private fun stopFeedback() {
+        speech?.stop()
         vibrator.cancel()
         stopSounds()
         musicPlayer?.release()
         musicPlayer = null
+        musicTrack = null
     }
 
     @Suppress("DEPRECATION")
@@ -182,5 +244,9 @@ class MainActivity : FlutterActivity() {
 
     override fun onResume() { super.onResume(); foreground = true; prepareSounds() }
     override fun onPause() { foreground = false; stopFeedback(); super.onPause() }
-    override fun onDestroy() { stopFeedback(); super.onDestroy() }
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode,permissions,grantResults)
+        nearbyBridge?.onPermissionResult(requestCode)
+    }
+    override fun onDestroy() { nearbyBridge?.close(); stopFeedback(); speech?.shutdown(); speech = null; speechReady = false; super.onDestroy() }
 }

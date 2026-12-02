@@ -10,14 +10,16 @@ import '../core/l10n.dart';
 import '../domain/game.dart';
 import '../ui/party_effects.dart';
 import '../ui/party_art.dart';
+import '../ui/party_showpieces.dart';
 
 class GameContext {
-  GameContext(this.game, this.players, this.onFinish, {Random? random})
+  GameContext(this.game, this.players, this.onFinish, {Random? random, this.challenge = false})
     : random = random ?? Random();
   final GameDef game;
   final List<Player> players;
   final ValueChanged<GameResult> onFinish;
   final Random random;
+  final bool challenge;
 }
 
 abstract class GameState<T extends StatefulWidget> extends State<T>
@@ -49,7 +51,7 @@ abstract class GameState<T extends StatefulWidget> extends State<T>
   }
 
   void clock(int secs, VoidCallback onEnd, {VoidCallback? onTick}) {
-    seconds = secs;
+    seconds = ctx.challenge && ctx.game.id == 1 && secs == 5 ? 3 : secs;
     timers.add(
       Timer.periodic(const Duration(seconds: 1), (t) {
         if (!mounted || ended) {
@@ -160,6 +162,31 @@ abstract class GameState<T extends StatefulWidget> extends State<T>
       ),
     ),
   );
+
+  /// Gesture games use an expanded board, never a competing scroll view.
+  Widget arena({
+    required Widget header,
+    required Widget board,
+    Widget? footer,
+  }) => guard(
+    Padding(
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          header,
+          const SizedBox(height: 10),
+          Expanded(child: board),
+          if (footer != null) ...[const SizedBox(height: 10), footer],
+        ],
+      ),
+    ),
+  );
+  Widget gestureHint(String text) => Text(
+    text,
+    textAlign: TextAlign.center,
+    style: const TextStyle(fontSize: 14, color: Colors.white70, height: 1.3),
+  );
   Widget heading(String text, {String? detail}) => Column(
     children: [
       PartyEntrance(
@@ -194,14 +221,7 @@ abstract class GameState<T extends StatefulWidget> extends State<T>
   Widget currentPlayer() => Row(
     mainAxisAlignment: MainAxisAlignment.center,
     children: [
-      CircleAvatar(
-        radius: 13,
-        backgroundColor: Color(current.color),
-        child: Text(
-          '${turn + 1}',
-          style: const TextStyle(fontSize: 12, color: Colors.black),
-        ),
-      ),
+      PlayerAvatar(player: current, size: 36),
       const SizedBox(width: 8),
       Text(
         current.name,

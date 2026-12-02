@@ -5,12 +5,20 @@ import AVFoundation
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
+  private var nearbyBridge: NearbyBridge?
+  private let narrator = AVSpeechSynthesizer()
   private var feedbackEngine: CHHapticEngine?
   private var feedbackPlayer: CHHapticPatternPlayer?
   private var effectPlayers: [String: [AVAudioPlayer]] = [:]
   private var partyMusic: AVAudioPlayer?
+  private var musicTrack: String?
   private var audioConfigured = false
-  private let effects = ["tap", "tick", "impact", "correct", "wrong", "countdown", "heartbeat", "reveal", "finish", "celebration"]
+  private let effects = Set([
+    "tap", "tick", "impact", "correct", "wrong", "countdown", "heartbeat", "reveal", "finish", "celebration",
+    "tap_alt", "tick_alt", "impact_alt", "correct_alt", "wrong_alt", "reveal_alt", "celebration_alt",
+    "clap", "ratchet", "flick", "land", "dice", "spin", "card", "pour", "splash", "bomb", "shake", "hit", "ready"
+  ] + (0..<9).map { "note\($0)" })
+  private let tracks = Set(["party_retro", "party_arcade", "party_groove", "party_mystery", "party_chill"])
   private let selection = UISelectionFeedbackGenerator()
   private let light = UIImpactFeedbackGenerator(style: .light)
   private let heavy = UIImpactFeedbackGenerator(style: .heavy)
@@ -18,6 +26,7 @@ import AVFoundation
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    nearbyBridge = NearbyBridge(messenger: engineBridge.applicationRegistrar.messenger())
     let channel = FlutterMethodChannel(
       name: "com.zzan/feedback",
       binaryMessenger: engineBridge.applicationRegistrar.messenger()
@@ -35,11 +44,20 @@ import AVFoundation
         result(self.play(kind, strength: strength))
       case "sound":
         let volume = Float(min(1, max(0, args["volume"] as? Double ?? 0.75)))
-        result(self.sound(kind, volume: volume))
+        let sample = args["sample"] as? String ?? kind
+        result(self.sound(self.effects.contains(sample) ? sample : kind, volume: volume))
       case "music":
         let enabled = args["enabled"] as? Bool ?? false
         let volume = Float(min(1, max(0, args["volume"] as? Double ?? 0.35)))
-        result(self.music(enabled, volume: volume))
+        let track = args["track"] as? String ?? "party_retro"
+        result(self.music(enabled, volume: volume, track: track))
+      case "speak":
+        let locale = args["locale"] as? String ?? "ko-KR"
+        let text = args["text"] as? String ?? ""
+        result(self.speakTutorial(text, locale: locale))
+      case "stopSpeech":
+        self.narrator.stopSpeaking(at: .immediate)
+        result(true)
       case "stopSounds":
         self.stopSounds()
         result(true)
@@ -62,6 +80,17 @@ import AVFoundation
     )
   }
 
+  private func speakTutorial(_ text: String, locale: String) -> Bool {
+    guard ["ko-KR", "ja-JP", "en-US"].contains(locale), !text.isEmpty,
+          let voice = AVSpeechSynthesisVoice(language: locale), activateAudio() else { return false }
+    narrator.stopSpeaking(at: .immediate)
+    let utterance = AVSpeechUtterance(string: text)
+    utterance.voice = voice
+    utterance.rate = AVSpeechUtteranceDefaultSpeechRate
+    narrator.speak(utterance)
+    return true
+  }
+
   private func prepareFeedback() {
     selection.prepare()
     light.prepare()
@@ -76,8 +105,8 @@ import AVFoundation
     }
   }
 
-  private func loadAudio(_ name: String) -> AVAudioPlayer? {
-    let key = FlutterDartProject.lookupKey(forAsset: "assets/audio/\(name).wav")
+  private func loadAudio(_ name: String, extension ext: String = "wav") -> AVAudioPlayer? {
+    let key = FlutterDartProject.lookupKey(forAsset: "assets/audio/\(name).\(ext)")
     guard let path = Bundle.main.path(forResource: key, ofType: nil) else { return nil }
     guard let player = try? AVAudioPlayer(contentsOf: URL(fileURLWithPath: path)) else { return nil }
     player.prepareToPlay()
@@ -115,14 +144,19 @@ import AVFoundation
     return player.play()
   }
 
-  private func music(_ enabled: Bool, volume: Float) -> Bool {
+  private func music(_ enabled: Bool, volume: Float, track: String = "party_retro") -> Bool {
     if !enabled {
       partyMusic?.stop()
       partyMusic?.currentTime = 0
       return true
     }
     guard UIApplication.shared.applicationState == .active, activateAudio() else { return false }
-    if partyMusic == nil { partyMusic = loadAudio("party") }
+    let selected = tracks.contains(track) ? track : "party_retro"
+    if partyMusic == nil || musicTrack != selected {
+      partyMusic?.stop()
+      partyMusic = loadAudio(selected, extension: "m4a") ?? loadAudio("party")
+      musicTrack = selected
+    }
     guard let player = partyMusic else { return false }
     player.numberOfLoops = -1
     player.volume = volume
@@ -143,6 +177,7 @@ import AVFoundation
   }
 
   @objc private func stopFeedback() {
+    narrator.stopSpeaking(at: .immediate)
     stopSounds()
     _ = music(false, volume: 0)
     stopHaptics()

@@ -11,6 +11,8 @@ import '../domain/catalog.dart';
 import '../domain/game.dart';
 import '../games/game_screen.dart';
 import '../ui/party_art.dart';
+import '../ui/party_showpieces.dart';
+import '../ui/party_effects.dart';
 import '../ui/game_guide_view.dart';
 
 enum PlayMode { single, random, party, tournament, teams, couple, custom }
@@ -389,6 +391,7 @@ class _SessionScreenState extends State<SessionScreen> {
                 children: participants
                     .map(
                       (p) => Chip(
+                        avatar: PlayerAvatar(player: p, size: 24),
                         label: Text(p.name),
                         backgroundColor: Color(p.color).withValues(alpha: .2),
                       ),
@@ -433,6 +436,28 @@ class _SessionScreenState extends State<SessionScreen> {
                     ),
                   ),
             ],
+            if (widget.mode != PlayMode.tournament && (ledger.lastComeback != null || ledger.lastStreak.isNotEmpty))
+              PartyEntrance(
+                token: round,
+                enabled: !Get.find<AppSettings>().reduced.value && !MediaQuery.disableAnimationsOf(context),
+                child: Card(
+                  color: const Color(0xff344039),
+                  child: Padding(
+                    padding: const EdgeInsets.all(13),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (ledger.lastComeback != null)
+                          Text('⚡ ${widget.players.firstWhere((p)=>p.id==ledger.lastComeback).name} · ${tx('역전!','逆転！','New leader!')}',
+                            style: const TextStyle(fontWeight: FontWeight.w900,fontSize: 19,color: Color(0xffd6ff54))),
+                        for (final p in widget.players.where((p)=>ledger.lastStreak.contains(p.id)))
+                          Text('🔥 ${p.name} · ${ledger.streaks[p.id]}${tx('연승','連勝','-win streak')}',
+                            style: const TextStyle(fontWeight: FontWeight.bold,fontSize: 16)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             const SizedBox(height: 18),
             Text(
               tx('스코어보드', 'スコアボード', 'Scoreboard'),
@@ -441,13 +466,7 @@ class _SessionScreenState extends State<SessionScreen> {
             for (final p in standings)
               Card(
                 child: ListTile(
-                  leading: CircleAvatar(
-                    backgroundColor: Color(p.color),
-                    child: Text(
-                      '${p.id + 1}',
-                      style: const TextStyle(color: Colors.black),
-                    ),
-                  ),
+                  leading: PlayerAvatar(player: p, happy: done && ledger.uniqueLeader == p.id),
                   title: Text(p.name),
                   trailing: Text(
                     '${ledger.scores[p.id]}',

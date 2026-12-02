@@ -22,6 +22,7 @@ void main() {
       'sfx': false,
       'bgm': false,
       'locale': 'en',
+      'reduced': true,
     });
     final prefs = await SharedPreferences.getInstance();
     final settings = Get.put(AppSettings(prefs));

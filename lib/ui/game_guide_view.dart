@@ -4,6 +4,7 @@ import '../core/l10n.dart';
 import '../domain/game.dart';
 import '../domain/game_guide.dart';
 import 'party_art.dart';
+import 'tutorial_player.dart';
 
 class GameGuideView extends StatelessWidget {
   const GameGuideView({super.key, required this.game, this.artwork = true});
@@ -22,7 +23,7 @@ class GameGuideView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (artwork) ...[
-          PartyArt(id: game.id, height: 156),
+          TutorialPlayer(game: game),
           const SizedBox(height: 14),
         ],
         Text(
