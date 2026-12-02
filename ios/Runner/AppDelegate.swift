@@ -5,6 +5,7 @@ import AVFoundation
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
+  private var nearbyBridge: NearbyBridge?
   private let narrator = AVSpeechSynthesizer()
   private var feedbackEngine: CHHapticEngine?
   private var feedbackPlayer: CHHapticPatternPlayer?
@@ -25,6 +26,7 @@ import AVFoundation
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    nearbyBridge = NearbyBridge(messenger: engineBridge.applicationRegistrar.messenger())
     let channel = FlutterMethodChannel(
       name: "com.zzan/feedback",
       binaryMessenger: engineBridge.applicationRegistrar.messenger()

@@ -19,6 +19,7 @@ import java.io.File
 import kotlin.math.roundToInt
 
 class MainActivity : FlutterActivity() {
+    private var nearbyBridge: NearbyBridge? = null
     private val effects = setOf(
         "tap", "tick", "impact", "correct", "wrong", "countdown", "heartbeat", "reveal", "finish", "celebration",
         "tap_alt", "tick_alt", "impact_alt", "correct_alt", "wrong_alt", "reveal_alt", "celebration_alt",
@@ -48,6 +49,19 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        nearbyBridge = NearbyBridge(this, flutterEngine.dartExecutor.binaryMessenger)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.zzan/eos_bootstrap")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "prepare") { result.notImplemented(); return@setMethodCallHandler }
+                try {
+                    System.loadLibrary("EOSSDK")
+                    val cls = Class.forName("com.epicgames.mobile.eossdk.EOSSDK")
+                    val init = cls.methods.first { it.name == "init" && it.parameterTypes.size == 1 &&
+                        it.parameterTypes[0].isAssignableFrom(javaClass) }
+                    init.invoke(null, this)
+                    result.success(true)
+                } catch (_: Throwable) { result.success(false) }
+            }
         if (speech == null) {
             speech = TextToSpeech(applicationContext) { status ->
                 speechReady = status == TextToSpeech.SUCCESS
@@ -230,5 +244,9 @@ class MainActivity : FlutterActivity() {
 
     override fun onResume() { super.onResume(); foreground = true; prepareSounds() }
     override fun onPause() { foreground = false; stopFeedback(); super.onPause() }
-    override fun onDestroy() { stopFeedback(); speech?.shutdown(); speech = null; speechReady = false; super.onDestroy() }
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode,permissions,grantResults)
+        nearbyBridge?.onPermissionResult(requestCode)
+    }
+    override fun onDestroy() { nearbyBridge?.close(); stopFeedback(); speech?.shutdown(); speech = null; speechReady = false; super.onDestroy() }
 }

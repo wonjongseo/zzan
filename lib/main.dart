@@ -14,6 +14,7 @@ import 'core/audio_palette.dart';
 import 'domain/catalog.dart';
 import 'domain/game.dart';
 import 'features/session.dart';
+import 'multiplayer/party_screen.dart';
 import 'ui/party_art.dart';
 import 'ui/party_effects.dart';
 
@@ -278,6 +279,8 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       const SizedBox(height: 22),
       heading(tx('함께 즐기는 방법', '遊び方', 'Ways to play')),
+      Card(child: ListTile(leading: const Icon(Icons.groups_rounded, color: acid, size: 34), title: Text(tx('각자 휴대폰으로 플레이', '各自のスマホでプレイ', 'Multiplayer on separate phones'), style: const TextStyle(fontWeight: FontWeight.w900)), subtitle: Text(tx('주변 · Wi-Fi · 온라인', '近く · Wi-Fi · オンライン', 'Nearby · Wi-Fi · Online')), trailing: const Icon(Icons.chevron_right), onTap: () { Get.find<FeedbackService>().stopMusicPreview(); Get.to(() => const PartyMultiplayerScreen()); })),
+      const SizedBox(height: 10),
       GridView.count(
         crossAxisCount: 2,
         shrinkWrap: true,
@@ -737,7 +740,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
         const ListTile(
-          title: Text('ZZAN · 1.3.0'),
+          title: Text('ZZAN · 1.4.0'),
           subtitle: Text('50 games · No account · Offline first'),
         ),
         ListTile(
@@ -745,7 +748,7 @@ class _HomeScreenState extends State<HomeScreen> {
           onTap: () => showLicensePage(
             context: context,
             applicationName: 'ZZAN',
-            applicationVersion: '1.3.0',
+            applicationVersion: '1.4.0',
           ),
         ),
       ],

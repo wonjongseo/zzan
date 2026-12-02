@@ -24,3 +24,8 @@ ios/Flutter/AdMob.local.xcconfig
 android/key.properties
 *.jks
 *.keystore
+
+# Optional proprietary SDK and local EOS client configuration.
+android/app/eos-sdk/
+ios/EOSSDK/
+eos-defines.json
