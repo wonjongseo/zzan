@@ -20,6 +20,7 @@ import 'ui/support_screen.dart';
 import 'ui/face_guide_screen.dart';
 import 'domain/face_guide.dart';
 import 'domain/party_discovery.dart';
+import 'domain/suggestion_cycle.dart';
 import 'ui/game_guide_view.dart';
 import 'ui/party_tools.dart';
 import 'ui/privacy_screen.dart';
@@ -118,12 +119,12 @@ class _HomeScreenState extends State<HomeScreen> {
   PartyDifficulty difficulty=PartyDifficulty.any;
   PartyMood mood=PartyMood.any;
   PartyFilter get filter=>PartyFilter(players:playerFilter,minutes:minuteFilter,difficulty:difficulty,mood:mood,faceOnly:faceOnly);
+  final suggestions = SuggestionCycle();
   void suggest() {
     final pool=games.where((g)=>faceGuides.containsKey(g.id)&&filter.matches(g)).toList();
     if(pool.isEmpty){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tx('조건에 맞는 게임이 없어요. 필터를 바꿔주세요.','条件に合うゲームがありません。','No matching games. Change filters.'))));return;}
-    final fresh=pool.where((g)=>!settings.recentGames.take(5).contains(g.id)).toList();
-    final choices=fresh.isEmpty?pool:fresh;
-    openGuide(choices[math.Random().nextInt(choices.length)]);
+    final id=suggestions.next(pool.map((g)=>g.id), settings.recentGames, math.Random());
+    if(id!=null)openGuide(pool.firstWhere((g)=>g.id==id));
   }
   AppSettings get settings => Get.find<AppSettings>();
   List<String> get categories => [

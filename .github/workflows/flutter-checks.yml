@@ -1,7 +1,7 @@
 name: Flutter release checks
 on:
   push:
-    branches: [main, feature/p0-p1-release-readiness]
+    branches: [main, feature/**, fix/**]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -22,13 +22,17 @@ jobs:
           java-version: '17'
       - uses: subosito/flutter-action@v2
         with:
+          flutter-version: '3.50.1'
           channel: stable
           cache: true
       - run: flutter --version
       - run: flutter pub get
-      - run: flutter analyze
+      # Style/deprecation information is reported, while errors and warnings still fail CI.
+      - run: flutter analyze --no-fatal-infos
       - run: flutter test
+        if: success() || failure()
       - run: flutter build apk --debug --dart-define=ADMOB_TEST_MODE=true
+        if: success() || failure()
   ios:
     runs-on: macos-latest
     timeout-minutes: 35

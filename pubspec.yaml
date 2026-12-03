@@ -16,6 +16,9 @@ dependencies:
   google_mobile_ads: ^6.0.0
   wakelock_plus: ^1.3.2
   cryptography: ^2.7.0
+  qr_flutter: ^4.1.0
+  mobile_scanner: ^7.5.0
+  share_plus: ^12.0.2
 dev_dependencies:
   flutter_test:
     sdk: flutter

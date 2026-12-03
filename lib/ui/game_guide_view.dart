@@ -6,6 +6,7 @@ import '../domain/game_guide.dart';
 import '../domain/party_discovery.dart';
 import 'party_art.dart';
 import 'tutorial_player.dart';
+import 'rule_share.dart';
 
 class GameGuideView extends StatelessWidget {
   const GameGuideView({super.key, required this.game, this.artwork = true});
@@ -70,6 +71,7 @@ class GameGuideView extends StatelessWidget {
           style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900),
         ),
         const SizedBox(height: 10),
+        Align(alignment:Alignment.centerRight,child:RuleShareButton(game:game,steps:steps,digital:true)),
         for (int i = 0; i < steps.length; i++)
           Container(
             margin: const EdgeInsets.only(bottom: 9),

@@ -24,6 +24,8 @@ class AppSettings extends GetxController with WidgetsBindingObserver {
   final history = <Map<String, dynamic>>[].obs;
   final savedNames = <String>[].obs;
   final recentGames = <int>[].obs;
+  int ruleVariant(int id)=>prefs.getInt('ruleVariant.$id')??0;
+  Future<void> saveRuleVariant(int id,int variant)=>prefs.setInt('ruleVariant.$id',variant).then((_){});
   final checkpoint = Rxn<SessionCheckpoint>();
   Future<void> saveCheckpoint(SessionCheckpoint? value) async {
     checkpoint.value=value;
@@ -149,6 +151,7 @@ class AppSettings extends GetxController with WidgetsBindingObserver {
   }
 
   Future<void> clearPartyData() async {
+    for(final key in prefs.getKeys().where((key)=>key.startsWith('ruleVariant.')).toList()){await prefs.remove(key);}
     history.clear();savedNames.clear();favorites.clear();recentGames.clear();customQuestions.clear();customWords.clear();customMissions.clear();checkpoint.value=null;
     for(final key in ['history','names','favorites','recentGames','customQuestions','customWords','customMissions','sessionCheckpoint']){await prefs.remove(key);}
   }
