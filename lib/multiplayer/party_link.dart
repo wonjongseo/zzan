@@ -53,6 +53,27 @@ String randomToken([int bytes = 24]) => base64Url.encode(
 Uint8List decodeToken(String value) =>
     Uint8List.fromList(base64Url.decode(base64Url.normalize(value)));
 
+/// Strict private invitation parser; never opens arbitrary links from a QR.
+class LanInvite {
+  const LanInvite(this.addresses,this.port,this.token);
+  final List<InternetAddress> addresses;
+  final int port;
+  final Uint8List token;
+  static LanInvite parse(String raw){
+    final value=raw.trim();
+    if(value.length>512)throw const FormatException('invalid_invite');
+    final fields=value.split(':');
+    if(fields.length!=4||fields[0]!='ZZAN1')throw const FormatException('invalid_invite');
+    final port=int.tryParse(fields[2]);
+    if(port==null||port<1||port>65535||fields[3].length!=43||!RegExp(r'^[A-Za-z0-9_-]+$').hasMatch(fields[3]))throw const FormatException('invalid_invite');
+    final token=decodeToken(fields[3]);
+    final addresses=fields[1].split(',').map(InternetAddress.tryParse).toList();
+    if(token.length!=32||addresses.isEmpty||addresses.length>8||addresses.any((a)=>a==null||!LanPartyLink.isLocalAddress(a)))throw const FormatException('invalid_invite');
+    return LanInvite(addresses.cast<InternetAddress>(),port,token);
+  }
+  static bool accepts(String raw){try{parse(raw);return true;}on FormatException{return false;}}
+}
+
 /// Encrypted reliable LAN transport. The invite is a 256-bit capability, NOT
 /// a guessable public room PIN. Send it privately to intended participants.
 /// Each packet is AES-GCM authenticated; the session layer rejects replays.
@@ -82,7 +103,7 @@ class LanPartyLink extends PartyLink {
   Future<String> host(String label) async {
     await _prepareLan();
     final interfaces = await NetworkInterface.list(type: InternetAddressType.IPv4);
-    final addresses = interfaces.expand((i) => i.addresses).where(isLocalAddress).toList();
+    final addresses = interfaces.expand((i) => i.addresses).where(isLocalAddress).take(8).toList();
     if (addresses.isEmpty) throw StateError('no_local_network');
     final token = randomToken(32);
     key = SecretKey(decodeToken(token));
@@ -102,22 +123,13 @@ class LanPartyLink extends PartyLink {
 
   @override
   Future<void> join(String invite) async {
-    final fields = invite.trim().split(':');
-    if (fields.length != 4 || fields[0] != 'ZZAN1') throw FormatException('invalid_invite');
-    final port = int.tryParse(fields[2]);
-    final token = decodeToken(fields[3]);
-    if (port == null || port < 1 || port > 65535 || token.length != 32) {
-      throw FormatException('invalid_invite');
-    }
-    final addresses = fields[1].split(',').take(8).map(InternetAddress.tryParse).toList();
-    if (addresses.isEmpty || addresses.any((a) => a == null || !isLocalAddress(a))) {
-      throw FormatException('invalid_invite');
-    }
+    final parsed=LanInvite.parse(invite);
+    final port=parsed.port, token=parsed.token, addresses=parsed.addresses;
     await _prepareLan();
     key = SecretKey(token);
     for (final address in addresses) {
       try {
-        final socket = await Socket.connect(address!, port, timeout: const Duration(seconds: 3));
+        final socket = await Socket.connect(address, port, timeout: const Duration(seconds: 3));
         if (closed) { socket.destroy(); return; }
         _attach('host', socket);
         return;

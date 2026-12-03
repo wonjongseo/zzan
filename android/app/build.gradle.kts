@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -6,7 +8,7 @@ plugins {
 }
 
 val signingFile = rootProject.file("key.properties")
-val releaseKeys = java.util.Properties().apply { if (signingFile.exists()) signingFile.inputStream().use { load(it) } }
+val releaseKeys = Properties().apply { if (signingFile.exists()) signingFile.inputStream().use { load(it) } }
 val signingFields = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
 val hasReleaseKeys = signingFields.all { !releaseKeys.getProperty(it).isNullOrBlank() }
 if (signingFile.exists() && !hasReleaseKeys) error("android/key.properties is incomplete")
@@ -25,7 +27,7 @@ android {
         applicationId = "com.wonjongseo.zzan"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = maxOf(flutter.minSdkVersion, 23)
+        minSdk = maxOf(flutter.minSdkVersion, 24)
         manifestPlaceholders["zzanAdMobAppId"] = providers.gradleProperty("ZZAN_ADMOB_APP_ID").orElse("ca-app-pub-9712392194582442~3779834920").get()
         targetSdk = flutter.targetSdkVersion
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION

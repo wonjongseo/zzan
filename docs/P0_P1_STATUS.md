@@ -25,3 +25,8 @@ Source changes are implemented on this branch; no Flutter SDK, Xcode or mobile S
 | P1-15 | Ads | 30-minute interstitial cooldown, short-window banner suppression, consent changes handled |
 
 Run from repo root: `flutter pub get`, `flutter analyze`, `flutter test`, `flutter build apk --debug`, `flutter build ios --simulator --debug`. Review the actual results before release. Real-device verification is tracked separately in RELEASE_CHECKLIST.md. No private signing credentials are stored in Git.
+
+## v1.5.0 release polish
+- Quick rules, sharing, persistent house variants, repeat-free suggestions and LAN QR implemented at source level; additional motion sequences and rule corrections. Automated tests/build results must be read from Actions. Physical comprehension and native camera/share tests are separate.
+- Ad removal implemented as opt-in non-consumable; not exposed before store configuration. Native verified entitlement or signed purchase required. Actual store product, Android public key, payment/refund tests and local-cache limitations remain release gates.
+- Static policy/support/app-ads and localized store copy prepared. Public hosting and console configuration not performed. Watch/Wear OS, 100-game expansion and home widgets are not included in v1.5.0.

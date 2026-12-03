@@ -5,6 +5,8 @@ import 'package:get/get.dart';
 import '../core/services.dart';
 import 'party_tools.dart';
 import 'face_demo.dart';
+import 'rule_share.dart';
+import '../domain/party_discovery.dart';
 import '../domain/house_rules.dart';
 import '../domain/game.dart';
 import '../domain/face_guide.dart';
@@ -19,9 +21,14 @@ class FaceGuideScreen extends StatefulWidget {
 class _FaceGuideScreenState extends State<FaceGuideScreen> with WidgetsBindingObserver {
   bool voice=false;
   int variant=0;
+  bool quick=true;
+  void selectVariant(int value){
+    setState(()=>variant=value);
+    if(Get.isRegistered<AppSettings>())unawaited(Get.find<AppSettings>().saveRuleVariant(widget.game.id,value));
+  }
   int bpm=80;
   FeedbackService? get fx=>Get.isRegistered<FeedbackService>()?Get.find<FeedbackService>():null;
-  @override void initState(){super.initState();WidgetsBinding.instance.addObserver(this);}
+  @override void initState(){super.initState();WidgetsBinding.instance.addObserver(this);if(Get.isRegistered<AppSettings>()){variant=Get.find<AppSettings>().ruleVariant(widget.game.id).clamp(0,houseRules(widget.game.id).length).toInt();}}
   void stop(){timer?.cancel();fx?.stopNarration();if(mounted)setState((){});}
   @override void didChangeAppLifecycleState(AppLifecycleState state){if(state!=AppLifecycleState.resumed)stop();}
   Future<void> speak() async {if(!voice||fx==null)return;final ok=await fx!.speakTutorial(faceGuides[widget.game.id]!.frameAt(widget.game.id,frame),tx('ko-KR','ja-JP','en-US'));if(!ok&&mounted&&voice){setState(()=>voice=false);ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tx('기기 음성 팩이 필요해요. 자막은 계속 제공돼요.','端末の音声が必要です。字幕は利用できます。','Device voice pack unavailable. Captions remain available.'))));}}
@@ -42,12 +49,15 @@ class _FaceGuideScreenState extends State<FaceGuideScreen> with WidgetsBindingOb
     final guide=faceGuides[widget.game.id]!;
     final variants=houseRules(widget.game.id);
     final labels=[tx('준비','準備','Setup'),tx('진행','進行','Play'),tx('실수·결과','ミス・結果','Mistakes & result')];
-    return Scaffold(appBar:AppBar(title:Text(widget.game.name)),body:SafeArea(child:ListView(padding:const EdgeInsets.all(18),children:[
+    return Scaffold(appBar:AppBar(title:Text(widget.game.name),actions:[RuleShareButton(game:widget.game,steps:guide.steps,variant:variant>0?variants[variant-1].$2:null)]),body:SafeArea(child:ListView(padding:const EdgeInsets.all(18),children:[
       Text(tx('휴대폰 없이 함께','スマホなしで遊ぶ','Play face to face'),style:Theme.of(context).textTheme.headlineSmall),
       Text(tx('규칙을 확인한 후 휴대폰을 내려놓고 즐기세요.','ルールを確認したらスマホを置いて遊ぼう。','Learn the rules, then put the phone down.' )),
       const SizedBox(height:12),
-      Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(children:[
-        FaceDemo(id:widget.game.id,frame:frame),
+      Wrap(spacing:8,children:[Chip(label:Text('${widget.game.minPlayers}–10 ${tx('명','人','players')}')),Chip(label:Text('~${estimatedMinutes(widget.game.id)} ${tx('분','分','min')}')),Chip(label:Text(difficultyLabel(difficultyOf(widget.game.id))))]),
+      SegmentedButton<bool>(segments:[ButtonSegment(value:true,label:Text(tx('빠른 규칙','簡単ルール','Quick rules'))),ButtonSegment(value:false,label:Text(tx('동작 시범','動作の見本','Demo')))],selected:{quick},onSelectionChanged:(values){stop();setState(()=>quick=values.first);}),
+      if(quick) ...[for(var i=0;i<guide.steps.length;i++) Card(child:Padding(padding:const EdgeInsets.all(15),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(labels[i],style:TextStyle(fontWeight:FontWeight.bold,color:Theme.of(context).colorScheme.primary)),const SizedBox(height:5),Text(guide.steps[i],style:const TextStyle(fontSize:17,height:1.5))])))],
+      if(!quick) Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(children:[
+        Semantics(label:guide.frameAt(widget.game.id,frame),child:FaceDemo(id:widget.game.id,frame:frame,reduced:fx?.settings.reduced.value??false)),
         const SizedBox(height:18),
         SizedBox(height:90,child:Center(child:AnimatedSwitcher(duration:const Duration(milliseconds:250),child:Text(guide.frameAt(widget.game.id,frame),key:ValueKey(frame),textAlign:TextAlign.center,style:const TextStyle(fontSize:26,fontWeight:FontWeight.bold))))),
         Row(mainAxisAlignment:MainAxisAlignment.center,children:[
@@ -61,10 +71,10 @@ class _FaceGuideScreenState extends State<FaceGuideScreen> with WidgetsBindingOb
           DropdownButton<int>(value:bpm,onChanged:(v){stop();setState(()=>bpm=v??80);},items:[for(final n in [60,80,100,120])DropdownMenuItem(value:n,child:Text('$n BPM'))]),
         ]),
       ]))),
-      for(var i=0;i<guide.steps.length;i++) Card(child:Padding(padding:const EdgeInsets.all(15),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(labels[i],style:TextStyle(fontWeight:FontWeight.bold,color:Theme.of(context).colorScheme.primary)),const SizedBox(height:5),Text(guide.steps[i],style:const TextStyle(fontSize:17,height:1.5))]))),
+      if(!quick) for(var i=0;i<guide.steps.length;i++) Card(child:Padding(padding:const EdgeInsets.all(15),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(labels[i],style:TextStyle(fontWeight:FontWeight.bold,color:Theme.of(context).colorScheme.primary)),const SizedBox(height:5),Text(guide.steps[i],style:const TextStyle(fontSize:17,height:1.5))]))),
       if(variants.isNotEmpty)...[
         Text(tx('실제 모임용 변형 규칙','対面用アレンジ','House-rule variants'),style:Theme.of(context).textTheme.titleLarge),
-        Wrap(spacing:8,children:[ChoiceChip(label:Text(tx('기본','基本','Standard')),selected:variant==0,onSelected:(_)=>setState(()=>variant=0)),for(var i=0;i<variants.length;i++) ChoiceChip(label:Text(variants[i].$1),selected:variant==i+1,onSelected:(_)=>setState(()=>variant=i+1))]),
+        Wrap(spacing:8,children:[ChoiceChip(label:Text(tx('기본','基本','Standard')),selected:variant==0,onSelected:(_)=>selectVariant(0)),for(var i=0;i<variants.length;i++) ChoiceChip(label:Text(variants[i].$1),selected:variant==i+1,onSelected:(_)=>selectVariant(i+1))]),
         if(variant>0) Text(variants[variant-1].$2),
         Text(tx('시범 영상은 기본 규칙 예시예요. 변형은 실제 대면 진행에 적용하세요.','見本は基本ルールです。アレンジは対面で適用。','The demonstration shows standard rules; use variants during face-to-face play.')),
       ],

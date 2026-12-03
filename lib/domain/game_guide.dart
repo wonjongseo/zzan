@@ -66,7 +66,7 @@ const gameGuides = <int, GameGuide>{
   ),
   12: GameGuide(
     '한 명씩 화면의 시작 버튼을 눌러요.|5초 동안 큰 TAP 버튼을 최대한 많이 누르세요. 화면에 횟수가 누적돼요.|모든 사람의 횟수를 비교하고 가장 많이 누른 사람이 승리해요.',
-    '1人ずつ開始。|5秒間、大きなTAPボタンをできるだけたくさん押します。|全員の回数を比較し、最多が勝ち。',
+    '参加者は1人ずつ開始ボタンを押します。|5秒間、大きなTAPボタンをできるだけたくさん押します。|全員の回数を比較し、最多が勝ち。',
     'Start one player at a time.|Tap the large button as many times as possible during five seconds.|The highest tap count wins.',
   ),
   13: GameGuide(
@@ -76,7 +76,7 @@ const gameGuides = <int, GameGuide>{
   ),
   14: GameGuide(
     '한 사람씩 12초 동안 도전해요.|글자의 의미가 아니라 실제로 보이는 글자 색을 선택하세요. 예: 파랑이라는 글자가 빨간색이면 빨강을 선택해요.|맞으면 +1, 틀리면 -1(최소 0). 가장 높은 점수가 승리해요.',
-    '1人12秒。|単語の意味ではなく文字色を選びます。青という文字が赤なら赤。|正解+1、不正解-1（最低0）。最高得点が勝ち。',
+    '参加者は1人ずつ12秒間チャレンジします。|単語の意味ではなく文字色を選びます。青という文字が赤なら赤。|正解+1、不正解-1（最低0）。最高得点が勝ち。',
     'Each player gets twelve seconds.|Select the actual ink color, not the meaning of the word. If BLUE is printed in red, choose red.|Correct +1, wrong -1 (minimum zero). Highest score wins.',
   ),
   15: GameGuide(
@@ -230,9 +230,9 @@ const gameGuides = <int, GameGuide>{
     'Check the displayed route or category.|Enter a unique relevant word within ten seconds; friends judge whether it fits.|Timeout or giving up loses. Twenty unique accepted words earns a shared win.',
   ),
   45: GameGuide(
-    '첫 사람은 임의의 단어를 입력해요.|다음 사람은 앞 단어의 마지막 글자로 시작하고 중복되지 않는 단어를 10초 안에 제출해요. 예: 사과→과일.|시간 초과나 포기로 패배, 20개 성공하면 공동 승리예요. 사전 검증은 그룹이 맡아요.',
-    '最初の人は自由に単語を入力。|次の人は前の単語の最後の文字から始まる未使用語を10秒以内に入力。|時間切れ・ギブアップで負け。20個で全員勝利。語の正しさは仲間が判定。',
-    'The first player enters any word.|The next must start with the previous word’s last character and be unique, within ten seconds. Example: cat → tree.|Timeout or giving up loses; twenty words is a shared win. Friends judge valid words.',
+    '첫 사람은 임의의 단어를 입력해요.|다음 사람은 앞 단어의 마지막 글자로 시작하고 중복되지 않는 단어를 10초 안에 제출해요. 예: 사과→과일.|시간 초과나 포기로 패배, 일본어 단어가 ん/ン으로 끝나도 패배해요. 20개 성공하면 공동 승리예요. 사전 검증은 그룹이 맡아요.',
+    '最初の人は自由に単語を入力。|次の人は前の単語の最後の文字から始まる未使用語を10秒以内に入力。|時間切れ・ギブアップ、または「ん・ン」で終わると負け。20個で全員勝利。語の正しさは仲間が判定。',
+    'The first player enters any word.|The next must start with the previous word’s last character and be unique, within ten seconds. Example: cat → tree.|Timeout, giving up, or a Japanese word ending in ん/ン loses. Twenty words is a shared win. Friends judge valid words.',
   ),
   46: GameGuide(
     '참가자 순서에 따라 두 팀으로 나뉘어요.|팀당 30초 동안 한 명이 제시어를 말하지 않고 몸짓으로 표현해요. 팀원들이 맞히면 성공, 못 맞히면 패스.|더 많은 제시어를 맞힌 팀이 승리해요.',

@@ -96,11 +96,14 @@ void main(){
     final s=Get.put(AppSettings(prefs));
     s.saveContent('customQuestions',s.customQuestions,['  A  ','A','B',' ']);
     s.played(1);s.played(2);s.played(1);
+    await s.saveRuleVariant(7,2);
+    expect(s.ruleVariant(7),2);
     expect(s.customQuestions.toList(),['A','B']);
     expect(s.recentGames.toList(),[1,2]);
     await s.clearPartyData();
     expect(s.recentGames,isEmpty);expect(s.customQuestions,isEmpty);
     expect(prefs.containsKey('customQuestions'),isFalse);
+    expect(s.ruleVariant(7),0);
     Get.reset();
   });
 }

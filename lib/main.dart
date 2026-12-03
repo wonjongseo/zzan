@@ -8,6 +8,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import 'core/ads.dart';
+import 'core/ad_purchase.dart';
+import 'ui/ad_purchase_screen.dart';
 import 'core/l10n.dart';
 import 'core/services.dart';
 import 'core/audio_palette.dart';
@@ -20,6 +22,7 @@ import 'ui/support_screen.dart';
 import 'ui/face_guide_screen.dart';
 import 'domain/face_guide.dart';
 import 'domain/party_discovery.dart';
+import 'domain/suggestion_cycle.dart';
 import 'ui/game_guide_view.dart';
 import 'ui/party_tools.dart';
 import 'ui/privacy_screen.dart';
@@ -32,7 +35,9 @@ Future<void> main() async {
   final settings = Get.put(AppSettings(prefs));
   final feedback = Get.put(FeedbackService(settings));
   final ads = Get.put(AdService(prefs));
+  final purchases=Get.put(AdPurchaseService(prefs,ads));
   runApp(const ZzanApp());
+  unawaited(purchases.initialize());
   unawaited(feedback.preload());
   unawaited(ads.initialize());
   try {
@@ -118,12 +123,12 @@ class _HomeScreenState extends State<HomeScreen> {
   PartyDifficulty difficulty=PartyDifficulty.any;
   PartyMood mood=PartyMood.any;
   PartyFilter get filter=>PartyFilter(players:playerFilter,minutes:minuteFilter,difficulty:difficulty,mood:mood,faceOnly:faceOnly);
+  final suggestions = SuggestionCycle();
   void suggest() {
     final pool=games.where((g)=>faceGuides.containsKey(g.id)&&filter.matches(g)).toList();
     if(pool.isEmpty){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tx('조건에 맞는 게임이 없어요. 필터를 바꿔주세요.','条件に合うゲームがありません。','No matching games. Change filters.'))));return;}
-    final fresh=pool.where((g)=>!settings.recentGames.take(5).contains(g.id)).toList();
-    final choices=fresh.isEmpty?pool:fresh;
-    openGuide(choices[math.Random().nextInt(choices.length)]);
+    final id=suggestions.next(pool.map((g)=>g.id), settings.recentGames, math.Random());
+    if(id!=null)openGuide(pool.firstWhere((g)=>g.id==id));
   }
   AppSettings get settings => Get.find<AppSettings>();
   List<String> get categories => [
@@ -784,6 +789,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
         ),
+        if(AdPurchaseService.configured) ListTile(leading:const Icon(Icons.block),title:Text(tx('광고 제거','広告を削除','Remove ads')),subtitle:Text(tx('1회 구매 · 구매 복원','買い切り・購入の復元','One-time purchase · restore')),trailing:const Icon(Icons.chevron_right),onTap:()=>Get.to(()=>const AdPurchaseScreen())),
         heading(tx('내 콘텐츠','マイコンテンツ','My content')),
         ListTile(title:Text(tx('질문·제시어·미션 편집','質問・お題・ミッション','Edit questions, words & missions')),trailing:const Icon(Icons.chevron_right),onTap:()=>Get.to(()=>const CustomContentScreen())),
         heading(tx('고객 지원', 'サポート', 'Support')),
@@ -819,7 +825,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
         ListTile(
-          title: const Text('ZZAN · 1.4.2'),
+          title: const Text('ZZAN · 1.5.0'),
           subtitle: Text(tx('게임 50종 · 가입 불필요 · 오프라인 우선', '50ゲーム · 登録不要 · オフライン優先', '50 games · No account · Offline first')),
         ),
         ListTile(
@@ -827,7 +833,7 @@ class _HomeScreenState extends State<HomeScreen> {
           onTap: () => showLicensePage(
             context: context,
             applicationName: 'ZZAN',
-            applicationVersion: '1.4.2',
+            applicationVersion: '1.5.0',
           ),
         ),
       ],

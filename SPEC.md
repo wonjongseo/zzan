@@ -365,3 +365,11 @@ Preserve the original lime and lavender ZZ marks and dark inner background. Remo
 - EOS(Epic Online Services)는 앱 용량, 빌드 복잡도, 외부 서비스 의존성과 실제 술자리 보조 앱의 사용 목적을 고려하여 현재 출시 범위에서 제외했다. SDK, 연결 코드, 설정, 오류 UI 및 전용 테스트를 제거한다. 현재 연결 방식은 동일 Wi-Fi/핫스팟과 Bluetooth/Wi-Fi 기반 Nearby 두 가지다.
 - 향후 원거리 플레이 수요가 충분할 때 EOS 또는 다른 무료 P2P 방식을 재검토할 수 있다. 도입 전 최종 배포 용량, 무료 정책/사용 한도, 조건부 과금 부재, 개인정보, 유지보수 비용 및 iOS/Android 상호운용을 평가한다. 현재 구현 또는 출시 약속이 아니며 별도 사용자 승인 없이 재도입하지 않는다.
 - 검증: 소스 및 설정 정리 후 Flutter analyze/test, 두 플랫폼 빌드 및 LAN/Nearby 회귀 확인 필요.
+
+
+## v1.5.0 — 출시 품질 개선
+- 모든 50종 디지털 가이드의 3개 언어·3단계 구조 점검, 35종 대면 가이드의 빠른 규칙/동작 시범 탭, 텍스트 규칙 카드 공유, 게임별 변형 선택 로컬 저장 및 삭제. 실제 모임의 다양한 룰은 변형으로 명시. 홍삼의 서로 다른 지목 연속 진행, 007의 재지목/재시작, 369의 별도 두 박수 예시, 일본어 끝말잇기 결과 안내 등 수정. 가이드 참고: https://hanpangaja.com/rules/ , https://hanpangaja.com/rules/bunny-bunny/ , https://hanpangaja.com/rules/zero-zero-seven/ , https://namu.moe/w/홍삼(게임) . 독립 작성한 설명이며 일부 제시어·대면 연출에 실제 모임 검수가 필요하다.
+- 추천은 후보를 한 번씩 순환하며 최근 게임은 후순위로 사용. 같은 Wi-Fi/핫스팟 초대 QR 생성·읽기, 로컬 IP·포트·256비트 토큰 형식 검증, 확인 후 참가, 카메라 실패/권한 거부 시 복사 입력. QR은 방 접근 권한이므로 비공개로 공유. 별도 서버 없음. Android QR 라이브러리의 번들 모델은 오프라인 스캔을 지원하되 배포 용량 증가를 측정한다.
+- 비소모성 광고 제거 상품 ID `zzan_remove_ads`. `ZZAN_IAP_ENABLED=true`와 Android 공개 라이선스 키 설정이 준비된 빌드에서만 활성화; 스토어 상품이 조회된 경우만 구매 가능. iOS StoreKit2 검증된 현재 권한, Android 서명·상품·패키지·상태 확인 후 제공/거래 완료. 스토어 조회 실패 시 이전 검증 결과 유지. 환불/복원/다중 기기는 실제 스토어 테스트가 출시 조건. 서버 기반 위변조 방어 및 실시간 환불 알림은 없으며 로컬 캐시의 한계가 있다. Android 최소 지원 API 24로 변경(결제 SDK 요구). 광고 기본 정책과 AdMob ID 유지.
+- `docs/site/` 개인정보·지원 페이지 및 app-ads.txt 게시용 원본과 `docs/STORE_LISTING.md` 3개 언어 스토어 문구 제공. 운영자 검수·공개 URL·스토어 등록·서명·AdMob 검증은 계정 권한 및 실제 정보 확인 후 수행. EOS 재도입 없음.
+- CI: Flutter 3.50.1 고정, info 린트는 보고하되 실패 처리하지 않으며 경고/오류는 계속 실패 처리. 테스트/빌드 결과를 개별 확인한다. 실제 통과 여부는 Actions의 해당 커밋 결과 기준.

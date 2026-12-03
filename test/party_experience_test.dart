@@ -19,7 +19,7 @@ void main() {
       for (final value in [guide.ko, guide.ja, guide.en]) {
         final steps = value.split('|');
         expect(steps, hasLength(3), reason: 'game ${g.id}');
-        expect(steps.every((s) => s.trim().length > 8), isTrue);
+        expect(steps.every((s) => s.trim().length > 8), isTrue, reason: 'game ${g.id}: $value');
       }
     }
   });

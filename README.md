@@ -96,3 +96,9 @@ flutter build ipa --release
 - [P0/P1 구현 및 미검증 목록](docs/P0_P1_STATUS.md)
 
 - 원거리 멀티플레이는 현재 제공하지 않습니다. 향후 검토 조건은 [SPEC.md](SPEC.md)의 원거리 멀티플레이 항목을 참조하세요.
+
+
+## 출시 품질 v1.5.0
+- 대면 가이드의 빠른 규칙과 시범 전환, 규칙 공유, 저장된 변형, 중복 없는 추천, LAN 초대 QR 지원. Android 오프라인 QR 모델은 포함 용량 측정 대상이며 결제 SDK 지원에 맞춰 최소 API 24.
+- [스토어 등록 문구 및 설정](docs/STORE_LISTING.md), [공개 사이트 게시 안내](docs/SITE_PUBLISH.md), [광고 제거 구매 설정](docs/AD_REMOVAL.md).
+- `flutter analyze --no-fatal-infos`는 CI 오류/경고를 실패 처리하고 info 린트는 출력합니다. 실기기 외 자동 검사는 GitHub Actions에서 확인합니다.

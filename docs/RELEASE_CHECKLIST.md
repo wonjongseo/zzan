@@ -53,3 +53,10 @@ ZZAN — 한 대의 스마트폰으로 친구들과 함께 즐기는 50가지 �
 - [ ] Flutter analyze/test, Android debug/unsigned release build, iOS no-codesign build 또는 CI 확인
 
 - [ ] 연결 선택 화면에 Wi-Fi/핫스팟과 Nearby만 표시되고 별도 원거리 SDK 없이 양 플랫폼 빌드 및 로컬 멀티플레이가 동작하는지 확인.
+
+## v1.5.0 추가 확인
+- [ ] 35개 대면 가이드 빠른 규칙/시범, 저장된 변형, 규칙 텍스트 공유, 읽기 보조, 동작 감소
+- [ ] QR 생성/스캔, 유효하지 않은 초대 거부, 카메라 권한 거부 후 직접 입력, 동일 네트워크의 접속 및 QR 비공개 안내
+- [ ] 광고 제거 상품 등록, 가격 조회, 검증된 구매·취소·대기·복원·환불·오프라인, 광고 차단 및 앱 재설치
+- [ ] Android API 24 이상 및 QR 모델 포함 전후 APK/AAB 다운로드·설치 용량 비교
+- [ ] [공개 사이트](SITE_PUBLISH.md)·[스토어 문구](STORE_LISTING.md) 운영자 검수 후 게시, 실제 등록 URL/AdMob 인증
