@@ -155,9 +155,9 @@ const gameGuides = <int, GameGuide>{
     'Everyone selects one other player.|After all choices, follow the chain from a random start for a random number of steps.|The final reached player is selected.',
   ),
   30: GameGuide(
-    '가상의 컵과 숨겨진 침몰 한계가 정해져요.|컵을 누르고 있으면 3ml부터 최대 12ml까지 차오르고 손을 떼면 그 양이 확정돼요.|숨겨진 한계를 넘긴 참가자가 패배해요.',
-    '仮想カップに隠れた沈没ラインがあります。|カップを押し続けると3〜12mlまで水が増え、指を離して確定。|隠れたラインを超えた人が負け。',
-    'A virtual cup has a hidden sinking threshold.|Hold the cup to pour from 3 up to 12 ml; release to commit the amount.|The player who crosses the hidden threshold loses.',
+    '가상의 컵과 숨겨진 침몰 한계가 정해져요.|컵을 누르는 동안 물이 계속 차오르고 손을 떼면 그 양이 확정돼요.|숨겨진 한계를 넘긴 참가자가 패배해요.',
+    '仮想カップに隠れた沈没ラインがあります。|カップを押す間は水が増え続け、指を離して確定。|隠れたラインを超えた人が負け。',
+    'A virtual cup has a hidden sinking threshold.|Hold the cup to keep pouring; release to commit the amount.|The player who crosses the hidden threshold loses.',
   ),
   31: GameGuide(
     '차례대로 휴대폰을 받아 자신의 비밀 카드만 확인해요. 한 사람만 제시어를 모릅니다.|제시어를 직접 말하지 않고 60초 동안 힌트를 나누고 토론해요. 다른 사람 몰래 투표하세요.|라이어를 맞히면 시민이 승리, 못 맞히면 라이어가 승리해요. 동점이면 다시 투표해요.',

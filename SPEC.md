@@ -332,3 +332,9 @@ AdMob이 주요 수익 모델이다. 다만 사용자 체류와 광고 정책을
 - iOS: Bluetooth 및 로컬 네트워크 시스템 권한 설명의 한·일·영 지역화 리소스 추가. OS 권한 팝업은 OS 앱 언어를 따르며 앱 내부 선택과 다를 수 있다.
 - 다기기 참가자의 UI 언어는 각자 선택하며 게임 상태는 동일한 프로토콜로 전달. 사용자 작성 텍스트·닉네임·언어 의존 단어 놀이를 자동 번역하지 않는다.
 - 검증: 단위/위젯 테스트 코드 추가. Flutter/Dart와 모바일 SDK/실기기 미설치 환경으로 실제 Android/iOS 컴파일, 권한 동작, 빌드 및 다기기 검증은 미완료. 출시 전 릴리스 체크리스트 실행 필수.
+
+
+## Face-to-face guide first
+- Home suggests a classic game without participant registration. Ten classic games have separate Korean/Japanese/English face-to-face guides, animated sequence examples and optional phone variants. Traditional rules may vary by group; no compulsory drinking.
+- Other existing digital games remain available. Digital rules must be labelled as phone variants. More face-to-face guides and gesture-specific illustrations remain follow-up work.
+- Floating cup: remove 12 ml turn cap; retain hidden sinking threshold and 100 ml absolute virtual capacity. Local and multiplayer validation allow up to 100 ml per input. Full capacity auto-commits; ordinary release commits a turn.

@@ -385,7 +385,7 @@ class PartyRound {
         choices[id]=value;
         if(choices.length==ids.length){var p=ids[rng.nextInt(ids.length)];final hops=3+rng.nextInt(8);for(var i=0;i<hops;i++)p=choices[p] as int;lose(p);}break;
       case 30:
-        if(value is! int||value<3||value>12)return false;
+        if(value is! int||value<3||value>100)return false;
         total+=value;if(total>=secret)lose(id);else _next();break;
       case 31:case 32:case 37:case 38:
         if(action=='ready'){
