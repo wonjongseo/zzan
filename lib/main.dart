@@ -16,6 +16,7 @@ import 'domain/game.dart';
 import 'features/session.dart';
 import 'multiplayer/party_screen.dart';
 import 'ui/party_art.dart';
+import 'ui/support_screen.dart';
 import 'ui/face_guide_screen.dart';
 import 'domain/face_guide.dart';
 import 'dart:math' as math;
@@ -736,6 +737,21 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             ),
           ),
+        ),
+        heading(tx('고객 지원', 'サポート', 'Support')),
+        ListTile(
+          leading: const Icon(Icons.bug_report_outlined),
+          title: Text(tx('버그 신고', '不具合報告', 'Report a bug')),
+          subtitle: Text(tx('오류나 불편한 점을 알려주세요', '不具合や困った点をお知らせください', 'Tell us what went wrong')),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Get.to(() => const SupportScreen(bug: true)),
+        ),
+        ListTile(
+          leading: const Icon(Icons.mail_outline),
+          title: Text(tx('문의하기', 'お問い合わせ', 'Contact us')),
+          subtitle: Text(tx('기능 제안 및 기타 문의', '機能のご提案・その他のお問い合わせ', 'Suggestions and other questions')),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Get.to(() => const SupportScreen(bug: false)),
         ),
         heading(tx('정보', '情報', 'About')),
         ListTile(

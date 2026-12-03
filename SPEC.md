@@ -342,3 +342,11 @@ AdMob이 주요 수익 모델이다. 다만 사용자 체류와 광고 정책을
 
 ### App icon — full bleed
 Preserve the original lime and lavender ZZ marks and dark inner background. Remove the baked-in outer border and rounded corners; enlarge artwork by 8/7 with a centered crop. Export opaque square iOS and Android launcher assets at every existing size. Platform launchers apply their own mask.
+
+
+## Customer support — bug reports and inquiries
+- Settings includes separate bug report and inquiry entries in Korean, Japanese and English. Users enter a subject and message and can copy the recipient or complete draft.
+- Recipient: visionwill3322@gmail.com. Native iOS/Android mailto opens a user-controlled mail composer; ZZAN never sends automatically or uploads support data. No paid API, backend, extra dependency or mail permission. Mail delivery requires a user's configured mail app/service and connectivity.
+- Bug prompts request reproduction details and optional manually entered device/OS information. No automatic identifiers, logs, history or device data collection. Users may attach screenshots in their own mail app.
+- If no mail handler can be opened, show localized copy/manual-send guidance. Validate blank fields and keep draft on screen when returning.
+- Test mailto Unicode/reserved-character encoding; verify native mail launch, cancellation, no-handler fallback, and localized screens on both platforms before release.
