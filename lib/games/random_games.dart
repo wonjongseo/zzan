@@ -158,8 +158,8 @@ class _RandomGameState extends GameState<RandomGame>
 
     wheel.addListener(listen);
     wheel.forward().whenCompleteOrCancel(() {
-      wheel.removeListener(listen);
       if (!mounted || ended) return;
+      wheel.removeListener(listen);
       if (!paused) {
         refresh(() => busy = false);
         fail(players[pick].id);
@@ -197,8 +197,8 @@ class _RandomGameState extends GameState<RandomGame>
     }
     wheel.addListener(listen);
     wheel.forward().whenCompleteOrCancel(() {
-      wheel.removeListener(listen);
       if (!mounted || ended) return;
+      wheel.removeListener(listen);
       if (paused) return;
       refresh(() {
         capProgress = 1;
@@ -240,8 +240,8 @@ class _RandomGameState extends GameState<RandomGame>
     void listen() => refresh(() => diceProgress = wheel.value);
     wheel.addListener(listen);
     wheel.forward().whenCompleteOrCancel(() {
-      wheel.removeListener(listen);
       if (!mounted || ended) return;
+      wheel.removeListener(listen);
       if (paused) return;
       refresh(() {
         busy = false;

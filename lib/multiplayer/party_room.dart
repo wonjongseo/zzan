@@ -22,9 +22,9 @@ class PartyRoom extends ChangeNotifier {
   final discovered=<String,String>{};
   final verification=<String,String>{};
   final _sequence=<String,int>{};
-  final _pending=<String,DateTime>{};
+  final _pending=<String,int>{};
   final _seen=<String,String>{};
-  final _heartbeats=<String,DateTime>{};
+  final _heartbeats=<String,int>{};
   final _clock=Stopwatch()..start();
   int _lastHostMicros=0;
   int _lastHeartbeatMicros=0;
@@ -86,7 +86,7 @@ class PartyRoom extends ChangeNotifier {
       case 'verify':verification[e.peer]=e.data?.toString()??'';break;
       case 'connected':
         verification.remove(e.peer);
-        if(isHost){if(_member(e.peer)==null){_pending[e.peer]=DateTime.now();}}
+        if(isHost){if(_member(e.peer)==null){_pending[e.peer]=_clock.elapsedMilliseconds;}}
         else {
           if(hostPeer.isNotEmpty&&hostPeer!=e.peer){unawaited(link.disconnect(e.peer));break;}
           hostPeer=e.peer;
@@ -139,7 +139,7 @@ class PartyRoom extends ChangeNotifier {
       }
       final member=_member(peer);
       if(member==null||p['session']!=sessionId)return;
-      _heartbeats[peer]=DateTime.now();
+      _heartbeats[peer]=_clock.elapsedMilliseconds;
       _hostInput(member.id,p);
     }else{
       if(peer!=hostPeer)return;
@@ -169,7 +169,7 @@ class PartyRoom extends ChangeNotifier {
     for(final member in members.values){
       if(member.token==token){
         if(member.online){_reject(peer,'seat_in_use');return;}
-        member.peer=peer;member.ready=true;member.available=true;_heartbeats[peer]=DateTime.now();_pending.remove(peer);
+        member.peer=peer;member.ready=true;member.available=true;_heartbeats[peer]=_clock.elapsedMilliseconds;_pending.remove(peer);
         if(!paused)round?.resume();
         _publish();return;
       }
@@ -177,7 +177,7 @@ class PartyRoom extends ChangeNotifier {
     if(roomStarted||members.length>=10){_reject(peer,'room_full_or_started');return;}
     final id=nextId++;
     members[id]=RoomMember(id,name.trim(),token,peer:peer);
-    _heartbeats[peer]=DateTime.now();_pending.remove(peer);_publish();
+    _heartbeats[peer]=_clock.elapsedMilliseconds;_pending.remove(peer);_publish();
   }
   void _reject(String peer,String reason){
     unawaited(()async{await _send(peer,{'type':'reject','reason':reason});await link.disconnect(peer);}());
@@ -275,11 +275,11 @@ class PartyRoom extends ChangeNotifier {
       }
       return;
     }
-    final current=DateTime.now();
-    for(final p in _heartbeats.entries.where((e)=>current.difference(e.value).inSeconds>15).toList()){
+    final current=DateTime.now();final elapsed=_clock.elapsedMilliseconds;
+    for(final p in _heartbeats.entries.where((e)=>elapsed-e.value>15000).toList()){
       _heartbeats.remove(p.key);_event(LinkEvent('disconnected',p.key));unawaited(link.disconnect(p.key));
     }
-    for(final p in _pending.entries.where((e)=>current.difference(e.value).inSeconds>12).toList()){
+    for(final p in _pending.entries.where((e)=>elapsed-e.value>12000).toList()){
       _pending.remove(p.key);unawaited(link.disconnect(p.key));
     }
     if(round?.tick()==true){_settle();_publish();}
@@ -346,6 +346,7 @@ List<Player>? parseRoomRoster(Packet snapshot){
     result.add(Player(id,name,color));
   }
   if(!seen.contains(me))return null;
+  if(snapshot['revision'] is! int||snapshot['roundNo'] is! int||snapshot['queueIndex'] is! int||snapshot['queueLength'] is! int||snapshot['roomStarted'] is! bool)return null;
   final round=snapshot['round'];
   if(round!=null){
     if(round is! Map||!PartyRound.gameIds.contains(round['game'])||round['phase'] is! int||round['stage'] is! String||round['buttons'] is! List)return null;

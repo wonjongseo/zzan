@@ -26,6 +26,7 @@ class _ConversationGameState extends GameState<ConversationGame> {
   final input = TextEditingController();
   final chain = <Object>[];
   final strokes = <List<Offset>>[];
+  bool strokeAccepted=false;
   String last = '';
   List<String> get conditions => [
     tx('오늘 커피를 마셨다', '今日コーヒーを飲んだ', 'Had coffee today'),
@@ -461,15 +462,18 @@ class _ConversationGameState extends GameState<ConversationGame> {
                   key: const ValueKey('draw-relay-arena'),
                   behavior: HitTestBehavior.opaque,
                   onPanStart: (d) {
-                    if(strokes.length>=128||strokes.fold<int>(0,(n,s)=>n+s.length)>=4096)return;
+                    strokeAccepted=strokes.length<128&&strokes.fold<int>(0,(n,s)=>n+s.length)<4096;
+                    if(!strokeAccepted)return;
                     refresh(() => strokes.add([normalized(d.localPosition)]));
                   },
                   onPanUpdate: (d) {
-                    if(strokes.isEmpty||strokes.fold<int>(0,(n,s)=>n+s.length)>=4096)return;
+                    if(!strokeAccepted||strokes.isEmpty||strokes.fold<int>(0,(n,s)=>n+s.length)>=4096)return;
                     final next=normalized(d.localPosition);
                     if((next-strokes.last.last).distance<.003)return;
                     refresh(()=>strokes.last.add(next));
                   },
+                  onPanEnd:(_)=>strokeAccepted=false,
+                  onPanCancel:()=>strokeAccepted=false,
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(18),
                     child: ColoredBox(

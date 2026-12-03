@@ -7,6 +7,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zzan/core/l10n.dart';
 import 'package:zzan/core/services.dart';
 import 'package:zzan/domain/catalog.dart';
+import 'package:zzan/domain/game_guide.dart';
+import 'package:zzan/domain/face_guide.dart';
 import 'package:zzan/domain/tutorial_script.dart';
 import 'package:zzan/multiplayer/party_link.dart';
 import 'package:zzan/multiplayer/party_screen.dart';
@@ -66,6 +68,8 @@ void main() {
       for (final game in games) {
         expect(game.name, switch (language) {'ko' => game.ko, 'ja' => game.ja, _ => game.en});
         expect(game.rules, isNotEmpty);
+        final guide=gameGuides[game.id]!;expect(guide.steps,hasLength(3));expect(guide.steps.every((step)=>step.trim().isNotEmpty),isTrue);
+        final face=faceGuides[game.id];if(face!=null){expect(face.steps,hasLength(3));for(var i=0;i<face.frames.length;i++)expect(face.frameAt(game.id,i),isNotEmpty);}
         expect(tutorialScripts[game.id]!.captions, hasLength(3));
         expect(tutorialScripts[game.id]!.captions.every((caption) => caption.isNotEmpty), isTrue);
       }

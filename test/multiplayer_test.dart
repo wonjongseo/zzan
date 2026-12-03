@@ -69,6 +69,9 @@ void main(){
     expect(host.playerCount,2);expect(guest.connected,true);
     guest.ready(true);await _flush();expect(host.allReady,true);
     host.start(11);await _flush();expect(guest.state!['round']['game'],11);
+    // A spoofed sender cannot consume the legitimate guest sequence.
+    await g.send('host',{'type':'action','sender':'invalid-token-invalid-token','seq':999999,'session':host.sessionId,'round':host.roundNo,'phase':host.round!.phase,'action':'skillScore','value':1});
+    await _flush();expect(host.round!.scores,isEmpty);
     host.action('skillScore',100);await _flush();
     await g.disconnect('host');await _flush();expect(host.round!.paused,true);
     await guest.reconnect();await _flush();
@@ -78,6 +81,8 @@ void main(){
     expect(host.round!.result!.winners,{0});
     expect(guest.state!['round']['result']['winners'],[0]);
     expect(host.ledger!.scores[0],3);
+    final total=Map.of(host.ledger!.scores);guest.action('skillScore',0);await _flush();expect(host.ledger!.scores,total);
+    expect(guest.state!['scores'],total.map((k,v)=>MapEntry('$k',v)));
   });
 }
 Future<void> _flush() async {
