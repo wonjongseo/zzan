@@ -1,5 +1,5 @@
 #include? "Pods/Target Support Files/Pods-Runner/Pods-Runner.debug.xcconfig"
 #include "Generated.xcconfig"
 
-ZZAN_ADMOB_APP_ID = ca-app-pub-3940256099942544~1458002511
+ZZAN_ADMOB_APP_ID = ca-app-pub-9712392194582442~3352012402
 #include? "AdMob.local.xcconfig"

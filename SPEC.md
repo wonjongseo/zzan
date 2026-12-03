@@ -203,7 +203,7 @@ AdMob이 주요 수익 모델이다. 다만 사용자 체류와 광고 정책을
 - 배너: 홈, 게임 목록, 결과 등 조작과 분리된 안정적 위치 검토. 실시간 게임·정답 버튼 근처 금지.
 - 전면 광고: 자연스러운 세션 종료 또는 홈 복귀 등 논리적 구간에서만; 게임 도중, 카운트다운, 비밀 역할 공개, 광고 실패 시 대기 강제 금지. 빈도 제한 및 첫 플레이 보호 정책은 광고 구현 단계에서 테스트 후 확정.
 - 보상형 광고: 명확한 사전 선택 후 선택형 부가 꾸미기/콘텐츠 등 제공 가능. 핵심 게임 접근이나 승패가 광고에 의존하지 않는다.
-- Debug 및 명시적인 빌드 플래그 ADMOB_TEST_MODE=true(Release도 가능)는 공식 테스트 ID/테스트 기기만 사용. 실제 앱·광고 단위 ID는 사용자가 준비한 뒤 설정; 초기에는 실제 광고 요청 금지.
+- Debug/Profile 및 ADMOB_TEST_MODE=true(Release도 가능)는 공식 테스트 광고 단위 ID만 사용. Release는 등록된 광고 단위 ID를 기본 사용하며 UMP 허용 후 요청. ADMOB_LIVE_MODE=false로 라이브 요청 비활성화 가능.
 - 통상적인 개발자 테스트에서 실제 광고 클릭 금지. 광고 미수신, 네트워크 오류, 동의 여부와 무관하게 게임 진행 가능.
 - 개인정보 처리방침, 동의/옵트아웃, ATT 필요 여부, 광고 개인화·지역별 동의 및 스토어 데이터 공개를 출시 이전에 점검. 게임에는 불필요한 민감 권한을 요구하지 않는다.
 - 상표, 외부 에셋 권리, 등급/지역별 분류, 스토어 정책 검토 후 제출.
@@ -223,7 +223,7 @@ AdMob이 주요 수익 모델이다. 다만 사용자 체류와 광고 정책을
 | 플레이 모드 | 개별/랜덤/파티/토너먼트/균형 팀/커플/커스텀 | 한 기기 순차 진행; 토너먼트 두 사람씩 단일 탈락, 동점 재경기 |
 | 홈/저장 | 카탈로그, 이름/색, 즐겨찾기, 검색/카테고리, 세션 기록 및 삭제 | 소요 시간/난이도 필터, 세션 중간 복구, 프리셋 확장은 미구현 |
 | 연출 | 다크+라임 테마, 50종 자체 벡터 일러스트, 마스코트, 150단계 게임 설명(3개 언어), 10개 피드백 이벤트, 결과 파티클/진입·카드 뒤집기/폭탄 박동/주사위, iOS·Android 네이티브 WAV 재생과 햅틱, 설정 테스트 | 실제 소리 지연, 기기별 촉감, 60fps, 성능·언어·접근성 실기기 QA |
-| 광고 | UMP 동의 확인 및 개인정보 설정, 홈/카탈로그 배너, 세션 종료 전면광고, 공식 테스트 앱·광고 단위 ID | 실광고 앱/광고 단위 등록, 동의 메시지/지역별 적용 및 노출 정책 확인 |
+| 광고 | UMP 동의 확인 및 개인정보 설정, 홈/카탈로그 배너, 세션 종료 전면광고, 등록된 앱 ID와 실광고 단위 ID, 공식 테스트 광고 단위 ID | 실기기 광고 노출, 동의 메시지/지역별 적용 및 노출 정책 확인 |
 | 출시 | Android와 iOS 플랫폼 프로젝트, 아이콘, 버전, 가이드 | 스토어 제출·서명·계정·실기기 빌드 및 테스트는 별도 |
 | 선택적 확장 | 초기 범위가 아닌 IAP/보상형 광고, 사용자 제작 콘텐츠 | 수익성·개인정보·서버 비용 검토 이후 결정 (미구현) |
 
@@ -234,8 +234,8 @@ AdMob이 주요 수익 모델이다. 다만 사용자 체류와 광고 정책을
 - 참가자 2~10명, 각 게임 최소 인원은 lib/domain/catalog.dart를 기준으로 한다. 단일 기기, 세로 화면. 팀 대항전은 4/6/8/10명. 커플 모드는 2명 호환 게임만.
 - 앱을 백그라운드로 보내면 진행 타이머/센서/피드백을 정리하고 중단 안내 후 라운드를 종료할 수 있다. 진행 중 임의의 시간 판정 재개는 지원하지 않는다.
 - 신규 설치 시 기본 BGM 켜짐(35%). 기존 저장값 유지. 무진동·무음 플레이 가능. 음성/동작의 실제 인식은 하지 않고 보조 게임에서 사람의 확인으로 처리.
-- Debug는 공식 테스트 광고 사용. Release는 기본 광고 꺼짐. 실제 광고는 명시적 라이브 플래그, 플랫폼 앱 ID와 광고 단위 ID, UMP 허용 시에만 요청. 첫 2개 완료 세션 보호, 3회차 이후 세션 종료 시에만 전면광고(10분 쿨다운), 로드 실패 시 건너뜀. 기본 광고는 게임 중 노출하지 않음.
-- 패키지/번들 ID com.zzan.zzan은 임시 확정값으로 스토어 등록 전에 사용자 확인 필요.
+- Debug/Profile은 공식 테스트 광고 사용. Release는 등록된 플랫폼 앱 ID와 광고 단위 ID를 기본 사용하고 UMP 허용 시에만 실제 광고 요청. 테스트 모드 또는 라이브 비활성화 플래그 지원. 첫 2개 완료 세션 보호, 3회차 이후 세션 종료 시에만 전면광고(10분 쿨다운), 로드 실패 시 건너뜀. 기본 광고는 게임 중 노출하지 않음.
+- 양 플랫폼 스토어 앱 식별자는 com.wonjongseo.zzan으로 확정. Android Kotlin namespace는 기존 com.zzan.zzan 유지.
 - 출시 절차, 실광고 및 배포 설정은 README.md와 docs/RELEASE_CHECKLIST.md에 관리한다.
 
 ### v1.1.0 체감 품질 개선
@@ -350,3 +350,11 @@ Preserve the original lime and lavender ZZ marks and dark inner background. Remo
 - Bug prompts request reproduction details and optional manually entered device/OS information. No automatic identifiers, logs, history or device data collection. Users may attach screenshots in their own mail app.
 - If no mail handler can be opened, show localized copy/manual-send guidance. Validate blank fields and keep draft on screen when returning.
 - Test mailto Unicode/reserved-character encoding; verify native mail launch, cancellation, no-handler fallback, and localized screens on both platforms before release.
+
+
+## Production AdMob configuration (2026-12-03)
+- App identifier (Android applicationId and iOS bundle ID): `com.wonjongseo.zzan`.
+- Android app: `ca-app-pub-9712392194582442~3779834920`; banner: `ca-app-pub-9712392194582442/8892560800`; interstitial: `ca-app-pub-9712392194582442/6932164768`.
+- iOS app: `ca-app-pub-9712392194582442~3352012402`; banner: `ca-app-pub-9712392194582442/1679838084`; interstitial: `ca-app-pub-9712392194582442/5427511405`.
+- Debug/Profile defaults to official test ad units. Release defaults to live ads only after consent permits requests; explicit test mode takes precedence. No change to placement or interstitial frequency (3 completed sessions minimum, 10-minute cooldown). Actual serving, consent, store linkage and real-device builds remain unverified.
+- Android applicationId change from com.zzan.zzan means earlier installs are separate apps and app-private data is not automatically migrated. Existing Kotlin namespace and channels retained.

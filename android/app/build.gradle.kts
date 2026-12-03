@@ -25,12 +25,11 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.zzan.zzan"
+        applicationId = "com.wonjongseo.zzan"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = maxOf(flutter.minSdkVersion, if (enableEosSdk) 26 else 23)
-        manifestPlaceholders["zzanAdMobAppId"] = providers.gradleProperty("ZZAN_ADMOB_APP_ID").orElse("ca-app-pub-3940256099942544~3347511713").get()
+        manifestPlaceholders["zzanAdMobAppId"] = providers.gradleProperty("ZZAN_ADMOB_APP_ID").orElse("ca-app-pub-9712392194582442~3779834920").get()
         targetSdk = flutter.targetSdkVersion
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
         // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
