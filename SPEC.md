@@ -338,3 +338,7 @@ AdMob이 주요 수익 모델이다. 다만 사용자 체류와 광고 정책을
 - Home suggests a classic game without participant registration. Ten classic games have separate Korean/Japanese/English face-to-face guides, animated sequence examples and optional phone variants. Traditional rules may vary by group; no compulsory drinking.
 - Other existing digital games remain available. Digital rules must be labelled as phone variants. More face-to-face guides and gesture-specific illustrations remain follow-up work.
 - Floating cup: remove 12 ml turn cap; retain hidden sinking threshold and 100 ml absolute virtual capacity. Local and multiplayer validation allow up to 100 ml per input. Full capacity auto-commits; ordinary release commits a turn.
+
+
+### App icon — full bleed
+Preserve the original lime and lavender ZZ marks and dark inner background. Remove the baked-in outer border and rounded corners; enlarge artwork by 8/7 with a centered crop. Export opaque square iOS and Android launcher assets at every existing size. Platform launchers apply their own mask.
