@@ -23,6 +23,13 @@ class AppSettings extends GetxController with WidgetsBindingObserver {
   final favorites = <int>{}.obs;
   final history = <Map<String, dynamic>>[].obs;
   final savedNames = <String>[].obs;
+  final playerPresets=<String,List<String>>{}.obs;
+  Future<void> savePlayerPreset(String label,List<String> names) async{
+    final key=label.trim();if(key.isEmpty||key.length>24||names.length<2||names.length>10||(!playerPresets.containsKey(key)&&playerPresets.length>=10))return;
+    playerPresets[key]=names.map((v)=>v.trim()).map((v)=>v.length>24?v.substring(0,24):v).toList();
+    await prefs.setString('playerPresets',jsonEncode(playerPresets));
+  }
+  Future<void> deletePlayerPreset(String label) async{playerPresets.remove(label);await prefs.setString('playerPresets',jsonEncode(playerPresets));}
   final recentGames = <int>[].obs;
   int ruleVariant(int id)=>prefs.getInt('ruleVariant.$id')??0;
   Future<void> saveRuleVariant(int id,int variant)=>prefs.setInt('ruleVariant.$id',variant).then((_){});
@@ -61,6 +68,7 @@ class AppSettings extends GetxController with WidgetsBindingObserver {
     musicVolume.value = prefs.getDouble('musicVolume') ?? .35;
     favorites.addAll((prefs.getStringList('favorites') ?? []).map(int.tryParse).whereType<int>().where((v)=>v>=1&&v<=50));
     savedNames.assignAll(prefs.getStringList('names') ?? []);
+    try{final raw=jsonDecode(prefs.getString('playerPresets')??'{}') as Map;for(final entry in raw.entries.take(10)){final key=entry.key;final v=entry.value;if(key is String&&key.isNotEmpty&&key.length<=24&&v is List&&v.length>=2&&v.length<=10&&v.every((n)=>n is String&&n.length<=24)){playerPresets[key]=v.cast<String>();}}}catch(_){}
     recentGames.assignAll((prefs.getStringList('recentGames')??[]).map(int.tryParse).whereType<int>().where((id)=>id>=1&&id<=50).take(20));
     customQuestions.assignAll(prefs.getStringList('customQuestions')??[]);
     customWords.assignAll(prefs.getStringList('customWords')??[]);
@@ -152,8 +160,8 @@ class AppSettings extends GetxController with WidgetsBindingObserver {
 
   Future<void> clearPartyData() async {
     for(final key in prefs.getKeys().where((key)=>key.startsWith('ruleVariant.')).toList()){await prefs.remove(key);}
-    history.clear();savedNames.clear();favorites.clear();recentGames.clear();customQuestions.clear();customWords.clear();customMissions.clear();checkpoint.value=null;
-    for(final key in ['history','names','favorites','recentGames','customQuestions','customWords','customMissions','sessionCheckpoint']){await prefs.remove(key);}
+    history.clear();savedNames.clear();playerPresets.clear();favorites.clear();recentGames.clear();customQuestions.clear();customWords.clear();customMissions.clear();checkpoint.value=null;
+    for(final key in ['history','names','playerPresets','favorites','recentGames','customQuestions','customWords','customMissions','sessionCheckpoint']){await prefs.remove(key);}
   }
   void clearHistory() {
     history.clear();

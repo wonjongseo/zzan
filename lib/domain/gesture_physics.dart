@@ -59,7 +59,11 @@ class CapShot {
     // movement at the rails; challenge mode adds one cushioned bumper.
     var x = startX, y = startY;
     const steps = 72;
-    var dx = side / steps, dy = -power * .76 / steps;
+    // Normalize a decreasing velocity profile so unobstructed travel distance
+    // stays identical while the rendered cap genuinely decelerates.
+    const friction=.985;
+    final distanceScale=(1-math.pow(friction,steps))/(1-friction);
+    var dx = side / distanceScale, dy = -power * .76 / distanceScale;
     final path = <({double x, double y})>[(x:x,y:y)];
     final bounces = <double>[];
     for (var i=0;i<steps;i++) {
@@ -85,6 +89,7 @@ class CapShot {
         bounced = true;
       }
       x=nx; y=ny;
+      dx*=friction;dy*=friction;
       path.add((x:x,y:y));
       if (bounced) bounces.add((i+1)/steps);
     }

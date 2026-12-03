@@ -11,6 +11,7 @@ import 'package:sensors_plus/sensors_plus.dart';
 import '../core/l10n.dart';
 import '../core/services.dart';
 import '../domain/game.dart';
+import '../domain/rhythm.dart';
 import 'game_base.dart';
 import '../ui/gesture_boards.dart';
 
@@ -25,6 +26,17 @@ class _SkillGameState extends GameState<SkillGame> {
   @override
   GameContext get ctx => widget.context;
   final scores = <int, num>{};
+  final reactionTrials=<int>[];
+  static const trialCount=3;
+  bool symbolMode=false;
+  static const symbols=['●','▲','■','◆'];
+  List<String> get symbolsNames=>[tx('원','丸','Circle'),tx('삼각형','三角','Triangle'),tx('사각형','四角','Square'),tx('마름모','ひし形','Diamond')];
+  void finishReaction(int value){
+    if(!active||ended)return;
+    reactionTrials.add(value.clamp(0,10000).toInt());
+    if(reactionTrials.length==trialCount){final result=medianReaction(reactionTrials);reactionTrials.clear();finishPlayer(result);return;}
+    clearTimers();watch.stop();refresh(()=>prepare());
+  }
   bool active = false, ready = false, showMemory = false, tilt = false;
   int count = 0,
       expected = 1,
@@ -124,7 +136,7 @@ class _SkillGameState extends GameState<SkillGame> {
             ..start();
           feedback.emit(FeedbackKind.reveal);
         });
-        clock(10, () => finishPlayer(10000));
+        clock(10, () => finishReaction(10000));
         break;
       case 12:
         clock(ctx.challenge ? 3 : 5, () => finishPlayer(count));
@@ -434,6 +446,8 @@ class _SkillGameState extends GameState<SkillGame> {
               ],
             ),
           ),
+        if(id==11)Text('${tx('시행','試行','Trial')} ${reactionTrials.length+1}/$trialCount · ${tx('중앙값','中央値','Median')}: ${reactionTrials.isEmpty?'—':medianReaction(reactionTrials)} ms'),
+        if(id==14)SwitchListTile(title:Text(tx('도형 모드','図形モード','Shape mode')),subtitle:Text(tx('색상 대신 도형으로 판정 (전체 참가자 공통)','色の代わりに図形で判定（全員共通）','Judge shapes instead of colors (all players)')),value:symbolMode,onChanged:scores.isEmpty?(v)=>refresh(()=>symbolMode=v):null),
         if ([17, 20].contains(id))
           SwitchListTile(
             title: Text(tx('센서 모드', 'センサー', 'Motion input')),
@@ -456,7 +470,7 @@ class _SkillGameState extends GameState<SkillGame> {
                 foregroundColor: Colors.white,
               ),
               onPressed: () =>
-                  finishPlayer(ready ? watch.elapsedMilliseconds : 10000),
+                  finishReaction(ready ? watch.elapsedMilliseconds : 10000),
               child: Text(
                 ready ? tx('지금!', '今！', 'NOW!') : tx('기다려', '待って', 'WAIT'),
                 style: const TextStyle(
@@ -493,11 +507,11 @@ class _SkillGameState extends GameState<SkillGame> {
           14 => Column(
             children: [
               Text(
-                colorNames[word],
+                symbolMode?'\u0024{symbols[ink]}  \u0024{symbolsNames[word]}':colorNames[word],
                 style: TextStyle(
                   fontSize: 44,
                   fontWeight: FontWeight.w900,
-                  color: colorValues[ink],
+                  color: symbolMode?Colors.white:colorValues[ink],
                 ),
               ),
               const SizedBox(height: 20),
@@ -517,7 +531,7 @@ class _SkillGameState extends GameState<SkillGame> {
                         }
                         refresh(newColor);
                       },
-                      child: Text(colorNames[i]),
+                      child: Text(symbolMode?'\u0024{symbols[i]} \u0024{symbolsNames[i]}':colorNames[i]),
                     ),
                 ],
               ),

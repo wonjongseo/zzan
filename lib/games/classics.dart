@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../core/l10n.dart';
 import '../core/services.dart';
 import '../domain/game.dart';
+import '../domain/rhythm.dart';
 import 'game_base.dart';
 
 class ClassicGame extends StatefulWidget {
@@ -54,12 +55,35 @@ class _ClassicGameState extends GameState<ClassicGame> {
     targets = order.take(2).toList();
   }
 
+  final rhythm=RhythmClock();
+  int bpm=60;
+  bool strictRhythm=false;
+  final hitSlots=<int>{};
+  int rhythmErrors=0;
+  BeatGrid get grid=>BeatGrid(bpm);
+  @override void clearTimers(){rhythm.stop();super.clearTimers();}
+  Widget rhythmOptions()=>Column(children:[
+    Text('$bpm BPM'),
+    Slider(min:50,max:160,divisions:22,value:bpm.toDouble(),onChanged:(v)=>refresh(()=>bpm=v.round())),
+    if(ctx.game.id==7)SwitchListTile(title:Text(tx('정밀 박자 판정','拍の精密判定','Precise rhythm scoring')),subtitle:Text(tx('앞에서부터 반 박자마다 한 번씩 터치','最初から半拍ごとに1回タップ','Tap each half-beat from the start')),value:strictRhythm,onChanged:(v)=>refresh(()=>strictRhythm=v)),
+  ]);
+  void strawberryTap(){
+    if(!rhythm.running||!started)return;
+    tap();refresh((){
+      taps++;
+      if(strictRhythm){
+        final time=rhythm.elapsedMicros;
+        final slot=grid.nearest(time);
+        if(slot<0||slot>=number||!grid.matches(time,slot)||!hitSlots.add(slot))rhythmErrors++;
+      }
+    });
+  }
   void beatStart() {
     if (started) return;
-    refresh(() => started = true);
-    clock(4, () {
+    refresh(() {started=true;beat=0;hitSlots.clear();rhythmErrors=0;});
+    rhythm.start(grid,(index){refresh(()=>beat=index+1);feedback.emit(FeedbackKind.tick,cue:index==0?'clap':'tick');},beats:4,onDone:() {
       if (ctx.game.id == 7) {
-        if (taps == number) {
+        if (taps == number && (!strictRhythm || (hitSlots.length==number&&rhythmErrors==0))) {
           feedback.emit(FeedbackKind.correct);
           refresh(() {
             taps = 0;
@@ -78,7 +102,7 @@ class _ClassicGameState extends GameState<ClassicGame> {
           started = false;
         });
       }
-    }, onTick: () => feedback.emit(FeedbackKind.tick));
+    });
   }
 
   void correct({String? cue}) {
@@ -303,19 +327,19 @@ class _ClassicGameState extends GameState<ClassicGame> {
           heading(
             '🍓 × $number',
             detail: tx(
-              '4초 박자 창에 정확한 횟수',
-              '4秒の間に正確な回数',
-              'Exact taps in four seconds',
+              '네 박자 동안 정확한 횟수',
+              '4拍の間に正確な回数',
+              'Exact taps within four beats',
             ),
           ),
           if (started) ...[
-            heading('$seconds'),
-            action('🍓  $taps', () {
-              tap();
-              refresh(() => taps++);
-            }),
-          ] else
+            heading('$beat / 4'),
+            if(strictRhythm)Text('${hitSlots.length} / $number · ${tx('실수','ミス','Misses')} $rhythmErrors'),
+            action('🍓  $taps', strawberryTap),
+          ] else ...[
+            rhythmOptions(),
             action(tx('박자 시작', 'リズム開始', 'Start beat'), beatStart),
+          ],
         ]);
       case 9:
         return layout([
@@ -364,9 +388,11 @@ class _ClassicGameState extends GameState<ClassicGame> {
               'Play together on the beat',
             ),
           ),
-          if (started) heading('$seconds'),
-          if (!started && !awaiting)
+          if (started) heading('$beat / 4'),
+          if (!started && !awaiting) ...[
+            rhythmOptions(),
             action(tx('박자 시작', 'リズム開始', 'Start rhythm'), beatStart),
+          ],
           if (awaiting) ...[
             action(
               tx('모두 성공 · 다음', '全員成功・次へ', 'Everyone correct · next'),

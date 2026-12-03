@@ -85,6 +85,16 @@ class _SetupScreenState extends State<SetupScreen> {
     super.dispose();
   }
 
+  bool validPreset(List<String> names)=>names.length>= (widget.mode==PlayMode.teams?4:widget.game?.minPlayers??2)&&names.length<=10&&(widget.mode!=PlayMode.teams||names.length.isEven)&&(widget.mode!=PlayMode.couple||names.length==2);
+  Future<void> savePreset() async{
+    var label='';
+    final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:Text(tx('참가자 그룹 저장','参加者グループ保存','Save player group')),content:TextField(maxLength:24,onChanged:(v)=>label=v,decoration:InputDecoration(labelText:tx('그룹 이름','グループ名','Group name'))),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tx('취소','キャンセル','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tx('저장','保存','Save')))]));
+    if(confirmed!=true||!mounted||label.trim().isEmpty)return;
+    if(settings.playerPresets.containsKey(label.trim())){
+      final replace=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:Text(tx('기존 그룹을 덮어쓸까요?','既存のグループを上書きしますか？','Replace existing group?')),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tx('취소','キャンセル','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tx('교체','置き換え','Replace')))]));if(replace!=true||!mounted)return;
+    }
+    await settings.savePlayerPreset(label,List.generate(count,(i)=>controllers[i].text.trim()));
+  }
   Future<void> start() async {
     final players = List.generate(
       count,
@@ -194,6 +204,10 @@ class _SetupScreenState extends State<SetupScreen> {
                   ),
                 ],
               ),
+            Obx(()=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+              for(final entry in settings.playerPresets.entries)Row(children:[Expanded(child:ActionChip(label:Text('${entry.key} · ${entry.value.length}',overflow:TextOverflow.ellipsis),onPressed:validPreset(entry.value)?()=>setState((){count=entry.value.length;for(var i=0;i<controllers.length;i++){controllers[i].text=i<count?entry.value[i]:'';}selected.removeWhere((id)=>!games.firstWhere((g)=>g.id==id).supports(count));}):null)),IconButton(tooltip:tx('그룹 삭제','グループ削除','Delete group'),onPressed:()=>settings.deletePlayerPreset(entry.key),icon:const Icon(Icons.delete_outline))]),
+              OutlinedButton.icon(onPressed:settings.playerPresets.length<10?savePreset:null,icon:const Icon(Icons.group_add),label:Text(tx('참가자 그룹 저장 (최대 10개)','参加者グループ保存（最大10）','Save player group (up to 10)'))),
+            ])),
             for (int i = 0; i < count; i++)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
