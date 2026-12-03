@@ -1,8 +1,11 @@
 import 'dart:math';
+import 'package:characters/characters.dart';
 import '../domain/game.dart';
 import '../domain/catalog.dart';
 
 typedef Packet = Map<String, dynamic>;
+final _roomClock=Stopwatch()..start();
+int monotonicRoomMillis()=>_roomClock.elapsedMilliseconds+1;
 List<String> l(String ko, String ja, String en) => [ko,ja,en];
 const okLabel = ['성공','成功','Success'];
 const passLabel = ['패스','パス','Pass'];
@@ -14,7 +17,7 @@ const readyLabel = ['준비','準備','Ready'];
 /// so role cards, unrevealed answers and hidden thresholds never broadcast.
 class PartyRound {
   PartyRound(this.gameId, this.players, {Random? random, int Function()? now})
-      : rng=random??Random(), now=now??(() => DateTime.now().millisecondsSinceEpoch) {
+      : rng=random??Random(), now=now??monotonicRoomMillis {
     final game=games.firstWhere((g)=>g.id==gameId);
     if (!game.supports(players.length)) throw ArgumentError('player_count');
     _init();
@@ -345,8 +348,8 @@ class PartyRound {
     if(paused||result!=null||actionPhase!=phase||!ids.contains(id))return false;
     tick(); if(result!=null||phase!=actionPhase)return false;
     if(localSkill){
-      if(action!='skillScore'||done.contains(id)||value is! num||!value.isFinite||value<0||value>120000)return false;
-      scores[id]=value;done.add(id);if(done.length==ids.length)_rank(lower:[11,16,18,27].contains(gameId));return true;
+      if(action!='skillScore'||done.contains(id)||!validSkillScore(gameId,value))return false;
+      scores[id]=value as num;done.add(id);if(done.length==ids.length)_rank(lower:[11,16,18,27].contains(gameId));return true;
     }
     final view=viewFor(id);
     final allowed=(view['buttons'] as List).any((b)=>b['action']==action&&b['value']==value);
@@ -441,9 +444,9 @@ class PartyRound {
         if(!_validText(value))return false;
         final word=value.trim().toLowerCase();
         if(words.contains(word))return false;
-        if(gameId==45&&words.isNotEmpty&&!word.startsWith(String.fromCharCode(words.last.runes.last)))return false;
+        if(gameId==45&&words.isNotEmpty&&!word.startsWith(words.last.characters.last))return false;
         if(gameId==45&&(word.endsWith('ん')||word.endsWith('ン'))){lose(id);break;}
-        if(gameId==44){text=word;_phase('wordJudge');break;}
+        if(gameId==44){text=word;_phase('wordJudge',seconds:15);break;}
         words.add(word);
         if(words.length>=20)finish(GameResult(winners:ids));else _next(seconds:10);
         break;
@@ -468,9 +471,10 @@ class PartyRound {
   }
 
   bool _validText(dynamic value)=>value is String&&value.trim().isNotEmpty&&value.length<=160;
-  bool _validDrawing(dynamic value)=>value is List&&value.length>=2&&value.length<=150&&value.every((p)=>p==null||(p is List&&p.length==2&&p.every((v)=>v is num&&v.isFinite&&v>=0&&v<=1)));
+  bool _validDrawing(dynamic value)=>value is List&&value.length>=2&&value.length<=150&&value.whereType<List>().length>=2&&value.every((p)=>p==null||(p is List&&p.length==2&&p.every((v)=>v is num&&v.isFinite&&v>=0&&v<=1)));
   void _deductionVote(){
     final counts=<int,int>{};for(final p in choices.values){counts[p as int]=(counts[p]??0)+1;}
+    if(counts.isEmpty)return;
     final maxVotes=counts.values.reduce(max);
     final top=counts.keys.where((p)=>counts[p]==maxVotes).toList();
     choices.clear();if(top.length!=1){_phase('vote');return;}
@@ -503,4 +507,12 @@ class PartyRound {
     }
     return true;
   }
+}
+
+/// A host validates reported scores against the implemented game units.
+/// This prevents malformed values, not cheating by a modified client.
+bool validSkillScore(int game,dynamic value){
+  if(value is! num||!value.isFinite||value<0||value%1!=0)return false;
+  final limit=switch(game){11=>10000,15=>7,16=>15000,20=>8000,27=>2000,12||13||14||17||18||19=>120000,_=>-1};
+  return value<=limit;
 }

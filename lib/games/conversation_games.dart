@@ -460,13 +460,15 @@ class _ConversationGameState extends GameState<ConversationGame> {
                 return GestureDetector(
                   key: const ValueKey('draw-relay-arena'),
                   behavior: HitTestBehavior.opaque,
-                  onPanStart: (d) =>
-                      refresh(() => strokes.add([normalized(d.localPosition)])),
+                  onPanStart: (d) {
+                    if(strokes.length>=128||strokes.fold<int>(0,(n,s)=>n+s.length)>=4096)return;
+                    refresh(() => strokes.add([normalized(d.localPosition)]));
+                  },
                   onPanUpdate: (d) {
-                    if (strokes.isNotEmpty)
-                      refresh(
-                        () => strokes.last.add(normalized(d.localPosition)),
-                      );
+                    if(strokes.isEmpty||strokes.fold<int>(0,(n,s)=>n+s.length)>=4096)return;
+                    final next=normalized(d.localPosition);
+                    if((next-strokes.last.last).distance<.003)return;
+                    refresh(()=>strokes.last.add(next));
                   },
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(18),

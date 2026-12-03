@@ -125,6 +125,7 @@ class _SkillGameState extends GameState<SkillGame> {
   }
 
   void start() {
+    if(active||ended||paused)return;
     refresh(() {active=true;modesLocked=true;});
     tap();
     watch
@@ -147,7 +148,7 @@ class _SkillGameState extends GameState<SkillGame> {
       case 13:
         refresh(
           () => flame = TargetFlame(rng, () {
-            if (active && !ended) {
+            if (active && !ended && !paused) {
               refresh(() => count++);
               feedback.emit(FeedbackKind.impact, cue: 'hit');
             }
@@ -199,7 +200,7 @@ class _SkillGameState extends GameState<SkillGame> {
         }
         break;
       case 18:
-        clock(ctx.challenge ? 20 : 30, () => finishPlayer((ctx.challenge ? 20000 : 30000) + errors * 1000));
+        clock(ctx.challenge ? 20 : 30, () => finishPlayer(min(120000,(ctx.challenge ? 20000 : 30000) + errors * 1000)));
         break;
       case 19:
         clock(10, () => finishPlayer(max(0, count - errors * 2)));

@@ -25,6 +25,9 @@ class PartyRoom extends ChangeNotifier {
   final _pending=<String,DateTime>{};
   final _seen=<String,String>{};
   final _heartbeats=<String,DateTime>{};
+  final _clock=Stopwatch()..start();
+  int _lastHostMicros=0;
+  int _lastHeartbeatMicros=0;
   bool foreground=true;
   DateTime lastHeartbeat=DateTime.now();
   late StreamSubscription<LinkEvent> subscription;
@@ -83,7 +86,7 @@ class PartyRoom extends ChangeNotifier {
       case 'verify':verification[e.peer]=e.data?.toString()??'';break;
       case 'connected':
         verification.remove(e.peer);
-        if(isHost){_pending[e.peer]=DateTime.now();}
+        if(isHost){if(_member(e.peer)==null){_pending[e.peer]=DateTime.now();}}
         else {
           if(hostPeer.isNotEmpty&&hostPeer!=e.peer){unawaited(link.disconnect(e.peer));break;}
           hostPeer=e.peer;
@@ -120,7 +123,12 @@ class PartyRoom extends ChangeNotifier {
   void _receive(String peer,Packet p){
     // Ordered authenticated transport + per-connection monotonic sequences.
     final sender=p['sender'];final number=p['seq'];
-    if(sender is! String||sender.length>64||number is! int||number<1)return;
+    if(sender is! String||sender.length<20||sender.length>64||number is! int||number<1)return;
+    if(isHost&&_member(peer)==null&&(!_pending.containsKey(peer)||p['type']!='join'))return;
+    if(!isHost&&peer!=hostPeer)return;
+    final currentMember=isHost?_member(peer):null;
+    if(currentMember!=null&&(p['session']!=sessionId||sender!=currentMember.token))return;
+    if(isHost&&p['type']=='join'&&sender!=p['token'])return;
     if(_seen[peer]!=null&&_seen[peer]!=sender)return;
     if(number<=(_sequence[peer]??0))return;
     _seen[peer]=sender;_sequence[peer]=number;
@@ -140,14 +148,13 @@ class PartyRoom extends ChangeNotifier {
       final snap=Map<String,dynamic>.from(p['snapshot'] as Map);
       final version=snap['revision'];
       if(version is! int||version<=lastRevision||snap['me'] is! int)return;
-      try{roster=(snap['players'] as List).map((v)=>Player.fromJson(Map<String,dynamic>.from(v as Map))).toList();}
-      catch(_){return;}
-      if(roster.length<1||roster.length>10)return;
+      final incoming=parseRoomRoster(snap);
+      if(incoming==null)return;
       final newSession=p['session'];
       if(newSession is! String)return;
       if(me>=0&&newSession!=sessionId){error='connection_failed';unawaited(link.disconnect(peer));return;}
-      sessionId=newSession;me=snap['me'] as int;lastRevision=version;state=snap;
-      lastHostPacket=DateTime.now().millisecondsSinceEpoch;connected=true;error='';
+      roster=incoming;sessionId=newSession;me=snap['me'] as int;lastRevision=version;state=snap;
+      lastHostPacket=DateTime.now().millisecondsSinceEpoch;_lastHostMicros=_clock.elapsedMicroseconds;connected=true;error='';
       _notify();
     }
   }
@@ -183,6 +190,7 @@ class PartyRoom extends ChangeNotifier {
   void _hostInput(int id,Packet p){
     if(p['type']=='heartbeat')return;
     if(p['type']=='availability'){
+      if(p['value'] is! bool)return;
       members[id]?.available=p['value']==true;
       if(paused)round?.pause();else round?.resume();
       _publish();return;
@@ -195,11 +203,13 @@ class PartyRoom extends ChangeNotifier {
       return;
     }
     if(p['type']=='ready'&&!roomStarted){
+      if(p['value'] is! bool)return;
       members[id]?.ready=p['value']==true;_publish();return;
     }
     if(p['type']=='action'&&round!=null&&p['round']==roundNo){
       if(p['phase'] is! int||p['action'] is! String)return;
-      if(round!.act(id,p['phase'] as int,p['action'] as String,p['value'])||round!.result!=null){
+      final oldPhase=round!.phase;
+      if(round!.act(id,p['phase'] as int,p['action'] as String,p['value'])||round!.phase!=oldPhase||round!.result!=null){
         _settle();_publish();
       }
     }
@@ -230,7 +240,7 @@ class PartyRoom extends ChangeNotifier {
     if(paused)round!.pause();_publish();
   }
   void next(){
-    if(!isHost||round?.result==null)return;
+    if(!isHost||round?.result==null||paused)return;
     if(queueIndex+1<queue.length){queueIndex++;_startNext();}
     else reset();
   }
@@ -256,10 +266,10 @@ class PartyRoom extends ChangeNotifier {
     if(closed)return;
     if(!isHost){
       if(!foreground)return;
-      if(connected&&foreground&&DateTime.now().difference(lastHeartbeat).inSeconds>=2){
-        lastHeartbeat=DateTime.now();unawaited(_send(hostPeer,{'type':'heartbeat'}));
+      if(connected&&foreground&&_clock.elapsedMicroseconds-_lastHeartbeatMicros>=2000000){
+        lastHeartbeat=DateTime.now();_lastHeartbeatMicros=_clock.elapsedMicroseconds;unawaited(_send(hostPeer,{'type':'heartbeat'}));
       }
-      if(connected&&DateTime.now().millisecondsSinceEpoch-lastHostPacket>10000){
+      if(connected&&_clock.elapsedMicroseconds-_lastHostMicros>10000000){
         connected=false;error='host_disconnected';
         final old=hostPeer;hostPeer='';if(old.isNotEmpty)unawaited(link.disconnect(old));_notify();
       }
@@ -303,7 +313,7 @@ class PartyRoom extends ChangeNotifier {
   void _notify(){if(!closed)notifyListeners();}
   Future<void> shutdown() async {
     if(closed)return;
-    closed=true;timer.cancel();
+    closed=true;timer.cancel();_clock.stop();
     if(!isHost&&connected&&hostPeer.isNotEmpty){
       try{await link.send(hostPeer,{'type':'leave','sender':resumeToken,'seq':++sequence,'session':sessionId}).timeout(const Duration(milliseconds:500));}catch(_){}
     }
@@ -322,4 +332,25 @@ class RoomMember {
   bool available=true;
   bool get online=>peer.isNotEmpty;
   Player get player=>Player(id,name,[0xffd6ff54,0xff7fa1ff,0xffff83a1,0xff6de3b3,0xffffc36e,0xffbe9fff,0xff5bdadf,0xfff99bf8,0xfff1ef8d,0xff9cc3a4][id%10]);
+}
+
+/// Validate a complete candidate before changing the client's existing roster.
+List<Player>? parseRoomRoster(Packet snapshot){
+  final raw=snapshot['players'],me=snapshot['me'];
+  if(raw is! List||raw.isEmpty||raw.length>10||me is! int)return null;
+  final result=<Player>[],seen=<int>{};
+  for(final item in raw){
+    if(item is! Map)return null;
+    final id=item['id'],name=item['name'],color=item['color'];
+    if(id is! int||id<0||id>0x7fffffff||!seen.add(id)||name is! String||name.trim().isEmpty||name.length>28||color is! int||color<0||color>0xffffffff)return null;
+    result.add(Player(id,name,color));
+  }
+  if(!seen.contains(me))return null;
+  final round=snapshot['round'];
+  if(round!=null){
+    if(round is! Map||!PartyRound.gameIds.contains(round['game'])||round['phase'] is! int||round['stage'] is! String||round['buttons'] is! List)return null;
+  }
+  final scores=snapshot['scores'];
+  if(scores is! Map||scores.entries.any((e)=>e.key is! String||!seen.contains(int.tryParse(e.key as String))||e.value is! int||(e.value as int)<0))return null;
+  return result;
 }

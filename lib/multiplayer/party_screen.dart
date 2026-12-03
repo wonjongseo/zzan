@@ -346,7 +346,7 @@ class _RemoteRoundPaneState extends State<RemoteRoundPane>{
     final board=v['board'] is Map?Map<String,dynamic>.from(v['board'] as Map):null;
     final who=widget.room.players.where((p)=>p.id==v['active']).firstOrNull;
     return ListView(padding:const EdgeInsets.fromLTRB(18,8,18,20),children:[
-      if(who!=null&&[1,2,4,7,22,23,26,30,43,44,45,48,49,50].contains(game.id))Row(mainAxisAlignment:MainAxisAlignment.center,children:[PlayerAvatar(player:who,size:35),const SizedBox(width:8),Text(who.name,style:const TextStyle(fontWeight:FontWeight.bold))]),
+      if(who!=null&&[1,2,4,7,22,23,26,30,43,44,45,48,49,50].contains(game.id))Row(mainAxisAlignment:MainAxisAlignment.center,children:[PlayerAvatar(player:who,size:35),const SizedBox(width:8),Flexible(child:Text(who.name,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.bold)))]),
       if(board==null&&input?['kind']!='draw')PartyArt(id:game.id,height:115),
       if(v['remaining'] is int&&(v['remaining'] as int)>0)
         Text('${((v['remaining'] as int)/1000).ceil()} s',textAlign:TextAlign.center,style:const TextStyle(fontWeight:FontWeight.bold,color:Color(0xffd6ff54),fontSize:20)),
@@ -389,7 +389,7 @@ class _RemoteRoundPaneState extends State<RemoteRoundPane>{
         child:CustomPaint(painter:PartyDrawingPainter(points),size:Size.infinite),
       ))),
       Row(children:[Expanded(child:OutlinedButton(onPressed:()=>setState(()=>points=[]),child:Text(tx('지우기','消去','Clear')))),
-        const SizedBox(width:8),Expanded(child:FilledButton(onPressed:points.length>=2?()=>send('drawRelay',points):null,child:Text(local(submitLabel))))]),
+        const SizedBox(width:8),Expanded(child:FilledButton(onPressed:points.whereType<List<double>>().length>=2?()=>send('drawRelay',points):null,child:Text(local(submitLabel))))]),
     ]);
     return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       TextField(controller:field,maxLength:type=='multiline'?480:160,maxLines:type=='multiline'?4:1,keyboardType:type=='number'?TextInputType.number:TextInputType.text,
