@@ -13,7 +13,7 @@ Source changes are implemented on this branch; no Flutter SDK, Xcode or mobile S
 | P0-7 | Multiplayer | Host-side nunchi and word-rule fixes, regression cases; actual network interop pending |
 | P0-8 | Privacy | In-app data explanation and deletion; operator must publish final privacy policy and verify store disclosures |
 | P0-9 | Signing | Android key.properties support and unsigned fallback; actual keys/iOS provisioning external |
-| P0-10 | EOS | Default off; no new paid service. Live SDK/config/terms validation required before optional activation |
+| P0-10 | Remote multiplayer | Removed from current scope; future review only (see SPEC.md). Local LAN/Nearby retained. |
 | P1-1–5 | Discovery | Duration, participants, difficulty, recent, mood filters and suggestions |
 | P1-6–7 | Chants / rhythm | Installed voice and adjustable metronome/timer; native output latency and pronunciation unverified |
 | P1-8–9 | Content | Expanded built-ins and local custom questions/words/missions for applicable single-device games |
@@ -24,4 +24,4 @@ Source changes are implemented on this branch; no Flutter SDK, Xcode or mobile S
 | P1-14 | Performance | Inactive tab animation suppression, timer pruning, repaint isolation; measured performance pending |
 | P1-15 | Ads | 30-minute interstitial cooldown, short-window banner suppression, consent changes handled |
 
-Run from repo root: `flutter pub get`, `flutter analyze`, `flutter test`, `flutter build apk --debug`, `flutter build ios --simulator --debug`. Review the actual results before release. Real-device verification is tracked separately in RELEASE_CHECKLIST.md. No private signing or EOS credentials are stored in Git.
+Run from repo root: `flutter pub get`, `flutter analyze`, `flutter test`, `flutter build apk --debug`, `flutter build ios --simulator --debug`. Review the actual results before release. Real-device verification is tracked separately in RELEASE_CHECKLIST.md. No private signing credentials are stored in Git.

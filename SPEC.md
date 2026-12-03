@@ -13,7 +13,7 @@
 - 초기 50종은 무료 제공을 목표로 한다. 향후 추가 콘텐츠·광고 제거 IAP는 후보이며, 핵심 게임을 결제로 잠그는 정책은 아직 미확정이다.
 - 한국어, 일본어, 영어. 최초 실행 시 기기 언어 목록 중 첫 지원 언어를 선택하고, 미지원 언어만 있으면 영어를 사용한다. 설정에서 기기 언어 또는 3개 언어를 선택·저장할 수 있다. 기존 수동 언어 설정은 유지한다.
 - 기본 모드는 회원가입 없이 스마트폰 한 대에서 오프라인 플레이. 2~10명, 게임별 최소/최대 인원 검증. 일부 추첨/연습은 1인도 가능하도록 후속 검토.
-- 서버 유지비 0원 목표(스토어 등록비, 개발·광고 관련 비용은 별도). 무료 한도 초과 과금 등 조건부 과금 서비스는 제외. 동일 Wi-Fi/핫스팟 및 Nearby 직접 연결, 선택적 EOS P2P(기본 비활성화)를 사용한다.
+- 서버 유지비 0원 목표(스토어 등록비, 개발·광고 관련 비용은 별도). 무료 한도 초과 과금 등 조건부 과금 서비스는 제외. 동일 Wi-Fi/핫스팟 및 Nearby 직접 연결만 사용한다.
 - 술을 실제로 마시는 행위를 게임의 조건으로 강제하지 않는다. 기본 결과는 점수, 역할 교대, 건너뛸 수 있는 무해한 미션이다. 위험한 행동, 폭음·음주 경쟁, 강요, 모욕, 성적·금전적 대가를 조장하는 미션은 제외한다.
 - 오프라인 게임 실행은 광고 응답, 결제 또는 통신 성공 여부에 종속되지 않는다.
 
@@ -38,7 +38,7 @@
 | 데이터 | 로컬 설정/즐겨찾기/기록, 번들 JSON 콘텐츠; 저장 패키지는 Phase 1에서 선정 |
 | 광고 | Google Mobile Ads SDK, 개인정보 동의 흐름, 테스트 광고 지원 |
 | 그래픽/음원 | 독자 제작 또는 상용 사용 권리 명확한 에셋만 사용. 라이선스 및 출처 기록 |
-| 서버 | 자체 서버 / 과금형 서비스 없음. 참가자 기기가 방장이 되는 LAN/Nearby 연결; 선택적 EOS P2P |
+| 서버 | 자체 서버 / 과금형 서비스 없음. 참가자 기기가 방장이 되는 LAN/Nearby 직접 연결 |
 
 Flutter/Flame 기반이지만 모든 게임에 Flame을 강제하지 않는다. 카드, 대화 및 순번 게임은 위젯 기반; 실시간 입력/충돌 및 물리 게임은 적합한 엔진을 선택한다. Unity 및 3D는 초기 범위 외.
 
@@ -309,24 +309,14 @@ AdMob이 주요 수익 모델이다. 다만 사용자 체류와 광고 정책을
 - 한 기기의 기존 50게임과 인터랙티브 설명·소리·햅틱 유지. 별도 다기기 모드는 2~10명(게임별 최소 인원), 방장 중심 대기실·준비·게임 선택·랜덤 1~15라운드, 점수·결과·재접속, 비밀 카드/투표를 구현했다.
 - 연결: LAN TCP + AES-GCM/256비트 초대 토큰, Google Nearby Connections iOS/Android 브리지 및 양쪽 인증 번호 확인. Wi-Fi 또는 핫스팟 접근 및 OS 권한이 필요하다.
 - 조건부 비용이 발생하는 Firebase/클라우드 무료 티어/유료 TURN·릴레이/별도 서버 운영은 제외했다. AdMob 유지.
-- 원거리 EOS P2P/Device ID 선택 연동 소스 포함. 무료 정책 확인 플래그와 실제 SDK·포털 설정을 갖출 때만 활성화하며 기본 빌드에서는 사용할 수 없다. 공식 SDK 및 실제 네트워크 테스트 없이 완료로 보지 않는다.
+- 원거리 온라인 기능은 현재 출시 범위에서 제외한다.
 - 50종의 별도 멀티플레이 진행 로직을 구현했으며 #11~20, #27은 기존 조작형 엔진의 실제 제스처를 각 기기에서 실행한다. 나머지는 공유 규칙·상태와 입력 변형을 사용한다(일부 원본과 다른 연출·방장 판정). 원거리 음성/영상, 공개방, QR, 방장 이전, 프로세스 종료 후 복구는 미구현.
-- 검증 상태: 네이티브 EOS 비-SDK stub 컴파일 및 정적 구조 검사만 실행 가능. Flutter 테스트 소스는 추가했으나 해당 환경에 Flutter/Dart/Xcode/모바일 SDK와 실기기가 없어 실행하지 못했다. 새 의존성 lock 해석, iOS/Android 컴파일, 실기기 상호운용 및 EOS 로그인/연결 검증 필수.
+- 검증 상태: 정적 구조 검사만 실행 가능. Flutter 테스트 소스는 추가했으나 해당 환경에 Flutter/Dart/Xcode/모바일 SDK와 실기기가 없어 실행하지 못했다. 새 의존성 lock 해석, iOS/Android 컴파일, 실기기 LAN/Nearby 상호운용 검증 필수.
 - 상세 설정, 제한과 QA: [docs/MULTIPLAYER.md](docs/MULTIPLAYER.md).
-
-## v1.4.1 — EOS 사용 제한 안내 및 무료 경로 보호 (2026-12-02)
-
-- EOS의 요청 빈도 제한(`EOS_TooManyRequests`), 서비스 사용 한도(`EOS_LimitExceeded`), P2P 패킷·큐 제한을 구분해 한국어/일본어/영어로 표시한다. P2P 전송/수신의 `EOS_LimitExceeded`는 데이터 전송 제한으로 처리한다. 임의 일일 한도나 자정 초기화 시각은 표시하지 않는다.
-- SDK 초기화/로그인·Device ID·사용자 생성, 연결·전송·수신 및 수신 큐 제한을 감지하면 해당 EOS 연결을 종료하고 진행을 중단한다. 해당 방의 자동 재접속, heartbeat, 상태 전송을 멈춘다. 이미 제한된 방은 재개할 수 없으며 새 방이 필요하다.
-- 중단 안내 화면에 같은 Wi-Fi 및 Bluetooth·주변 연결 버튼을 제공한다. 같은 장소/로컬 연결 조건일 때 사용할 수 있으며 이전 EOS 방과 진행 상태를 자동 이전하지 않는다. 상대 단말이 일반 연결 종료만 수신했다면 EOS 한도 초과라고 단정하지 않는다.
-- 앱 자체의 60초 재요청 보호는 프로세스 내 새 EOS 방에만 적용한다. 제한 해제 예정 시각이나 서버 초기화 보장이 아니며, 보호 시간이 지난 뒤에도 사용자가 새 방을 명시적으로 생성/참가해야 한다. LAN/Nearby에는 해당 보호를 적용하지 않는다.
-- 무료 설정 조건과 기본 EOS 비활성화를 유지하며 유료 서비스/과금·자동 폴백을 추가하지 않는다. 공식 EOS 설명: https://dev.epicgames.com/docs/epic-online-services/working-with-the-eos-sdk/conventions-and-limitations
-- 테스트 소스: 네이티브 반환 분류, 재요청 보호, 방 생성·참가 시 제한, 진행 중 제한 및 중복 오류/자동 재접속 방지. 실제 EOS SDK와 Flutter/Dart/실기기 검증은 미실행.
-
 
 ## v1.4.2 — Android 연결 및 다국어 (2026-12-02)
 
-- 언어: 한국어·일본어·영어의 UI, 50종의 게임명·규칙·3단계 애니메이션 설명, 역할·연결 상태와 EOS 제한 안내를 제공. 기기 언어 자동 감지, 설정의 수동 선택 및 저장, 기기 언어 변경 시 다시 반영. 미지원 언어는 영어로 대체. OS의 앱별 언어 설정은 기기 언어 모드에서 적용된다. 앱 내부 선택은 OS의 앱별 언어 자체를 변경하지 않는다.
+- 언어: 한국어·일본어·영어의 UI, 50종의 게임명·규칙·3단계 애니메이션 설명, 역할·로컬 연결 상태와 오류 안내를 제공. 기기 언어 자동 감지, 설정의 수동 선택 및 저장, 기기 언어 변경 시 다시 반영. 미지원 언어는 영어로 대체. OS의 앱별 언어 설정은 기기 언어 모드에서 적용된다. 앱 내부 선택은 OS의 앱별 언어 자체를 변경하지 않는다.
 - 음성 설명은 선택한 언어의 기기 내 TTS 음성이 설치돼 있을 때만 재생하며 없으면 자막으로 안내. 번역 서버/유료 API를 추가하지 않는다.
 - Android: Nearby 사용 전 Google Play 서비스 가용성 검사, Bluetooth/Wi-Fi/위치 권한 요청 및 명확한 3개 언어 오류 표시. Google Play 서비스가 없거나 업데이트가 필요하면 LAN 선택 안내. LAN 연결에는 Play 서비스 검사 없이 Android API 37 및 target SDK 37 이상에서 로컬 네트워크 런타임 권한만 요청한다.
 - iOS: Bluetooth 및 로컬 네트워크 시스템 권한 설명의 한·일·영 지역화 리소스 추가. OS 권한 팝업은 OS 앱 언어를 따르며 앱 내부 선택과 다를 수 있다.
@@ -367,5 +357,11 @@ Preserve the original lime and lavender ZZ marks and dark inner background. Remo
 - Local custom questions/words/missions (up to 100 each); additional three-language built-in prompts. Custom content is used in the applicable single-device games, not automatically translated or sent to multiplayer rooms. Recent history and round-boundary checkpoints restore players, queue, round, scores, streaks and tournament bracket; an interrupted round restarts. No active secrets/timers/remote sessions are serialized.
 - Android/iOS landscape allowed; compact navigation, scroll-safe filters, bounded content width, wide gesture board split, inactive tab ticker suppression and repaint isolation. Actual device layouts/performance remain unverified.
 - Game fixes: distinct rhythm targets, duplicate floor draw prevented, timer ticks account for delayed callbacks, Japanese word ending in ん/ン loses, simultaneous network nunchi window retained, floating cup visual descent and splash with 100ml absolute capacity (not 12ml per turn). Preserve all other game modes.
-- AdMob production IDs unchanged; 30-minute cooldown, UMP recheck on consent change and session completion, no in-game interstitial. Android optional release signing via ignored key.properties; no debug-key fallback for unsigned release. iOS provisioning remains external. In-app localized privacy information and deletion of saved party data. EOS disabled by default; no metered fallback.
+- AdMob production IDs unchanged; 30-minute cooldown, UMP recheck on consent change and session completion, no in-game interstitial. Android optional release signing via ignored key.properties; no debug-key fallback for unsigned release. iOS provisioning remains external. In-app localized privacy information and deletion of saved party data. Only LAN/Nearby multiplayer is supported; no metered fallback.
 - Validation: regression test source for guide coverage, discovery, session restoration, cup, multiplayer edge case, drawing and local-data deletion. SDK and real-device builds are not available in the editing environment; no successful Flutter analyzer/test or signed-release claim. Manual translation/rule review, gesture tuning, accessibility/performance measurements, store consent and publication remain release gates. See docs/P0_P1_STATUS.md.
+
+
+## 원거리 멀티플레이 — 향후 검토 (2026-12-03)
+- EOS(Epic Online Services)는 앱 용량, 빌드 복잡도, 외부 서비스 의존성과 실제 술자리 보조 앱의 사용 목적을 고려하여 현재 출시 범위에서 제외했다. SDK, 연결 코드, 설정, 오류 UI 및 전용 테스트를 제거한다. 현재 연결 방식은 동일 Wi-Fi/핫스팟과 Bluetooth/Wi-Fi 기반 Nearby 두 가지다.
+- 향후 원거리 플레이 수요가 충분할 때 EOS 또는 다른 무료 P2P 방식을 재검토할 수 있다. 도입 전 최종 배포 용량, 무료 정책/사용 한도, 조건부 과금 부재, 개인정보, 유지보수 비용 및 iOS/Android 상호운용을 평가한다. 현재 구현 또는 출시 약속이 아니며 별도 사용자 승인 없이 재도입하지 않는다.
+- 검증: 소스 및 설정 정리 후 Flutter analyze/test, 두 플랫폼 빌드 및 LAN/Nearby 회귀 확인 필요.

@@ -51,3 +51,5 @@ ZZAN — 한 대의 스마트폰으로 친구들과 함께 즐기는 50가지 �
 - [ ] 30분 광고 쿨다운 및 UMP 거부/철회/재허용, 낮은 화면 높이에서는 배너 숨김
 - [ ] 실제 서명 키/프로비저닝, 공개 개인정보 처리방침 및 앱-ads.txt, 스토어 계정 준비
 - [ ] Flutter analyze/test, Android debug/unsigned release build, iOS no-codesign build 또는 CI 확인
+
+- [ ] 연결 선택 화면에 Wi-Fi/핫스팟과 Nearby만 표시되고 별도 원거리 SDK 없이 양 플랫폼 빌드 및 로컬 멀티플레이가 동작하는지 확인.

@@ -3,7 +3,6 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import '../domain/catalog.dart';
 import '../domain/game.dart';
-import 'eos_limits.dart';
 import 'party_link.dart';
 import 'party_round.dart';
 
@@ -36,7 +35,6 @@ class PartyRoom extends ChangeNotifier {
   List<Player> roster=[];
   int me=-1,nextId=1,sequence=0,roundNo=0,lastRevision=-1,revision=0;
   bool closed=false,connecting=false,connected=false,roomStarted=false;
-  EosLimit? eosLimit;
   String invite='',error='',hostPeer='',sessionId=randomToken();
   List<int> queue=[];
   int queueIndex=0;
@@ -51,13 +49,12 @@ class PartyRoom extends ChangeNotifier {
   List<GameDef> get available=>games.where((g)=>PartyRound.gameIds.contains(g.id)&&g.supports(playerCount)).toList();
 
   Future<void> open({String code=''}) async {
-    if(closed||connecting||eosLimit!=null)return;
+    if(closed||connecting)return;
     connecting=true; error=''; _notify();
     try{
-      if(isHost){invite=await link.host(nickname);if(closed||eosLimit!=null)return;connected=true;_publish();}
+      if(isHost){invite=await link.host(nickname);if(closed)return;connected=true;_publish();}
       else{invite=code;await link.join(code);}
-    }on EosLimitException catch(e){_stopForLimit(e.limit);}
-    catch(e){if(eosLimit==null)error=connectionErrorKey(e);}
+    }catch(e){error=connectionErrorKey(e);}
     finally{connecting=false;_notify();}
   }
   Future<void> search() async {
@@ -72,14 +69,14 @@ class PartyRoom extends ChangeNotifier {
     try{await link.verify(peer,allow);}catch(e){error=connectionErrorKey(e);_notify();}
   }
   Future<void> reconnect() async {
-    if(isHost||connected||connecting||eosLimit!=null)return;
+    if(isHost||connected||connecting)return;
     if(link is LanPartyLink){await open(code:invite);}
     else if(link is NearbyPartyLink){await search();}
     else{await open(code:invite);}
   }
 
   void _event(LinkEvent e){
-    if(closed||eosLimit!=null)return;
+    if(closed)return;
     switch(e.type){
       case 'found':discovered[e.peer]=e.data?.toString()??e.peer;break;
       case 'lost':discovered.remove(e.peer);break;
@@ -111,20 +108,8 @@ class PartyRoom extends ChangeNotifier {
         break;
       case 'error':
         final message=e.data?.toString()??'connection_failed';
-        final limit=EosLimit.fromCode(message);
-        if(limit!=null){_stopForLimit(limit);return;}
         error=message;break;
     }
-    _notify();
-  }
-  void _stopForLimit(EosLimit limit){
-    if(closed||eosLimit!=null)return;
-    eosLimit=limit;
-    error=limit.code;
-    connected=false;
-    connecting=false;
-    round?.pause();
-    timer.cancel(); // no heartbeat, snapshot, or automatic reconnect traffic
     _notify();
   }
   RoomMember? _member(String peer){
@@ -191,10 +176,9 @@ class PartyRoom extends ChangeNotifier {
     unawaited(()async{await _send(peer,{'type':'reject','reason':reason});await link.disconnect(peer);}());
   }
   Future<void> _send(String peer,Packet p) async {
-    if(closed||eosLimit!=null)return;
+    if(closed)return;
     try{await link.send(peer,{...p,'sender':resumeToken,'seq':++sequence,'session':sessionId});}
-    on EosLimitException catch(e){_stopForLimit(e.limit);}
-    catch(_){if(!closed&&eosLimit==null){error='connection_failed';_notify();}}
+    catch(_){if(!closed){error='connection_failed';_notify();}}
   }
   void _hostInput(int id,Packet p){
     if(p['type']=='heartbeat')return;
@@ -306,13 +290,13 @@ class PartyRoom extends ChangeNotifier {
     _notify();
   }
   void suspend(){
-    if(closed||eosLimit!=null||!foreground)return;foreground=false;
+    if(closed||!foreground)return;foreground=false;
     if(isHost){round?.pause();_publish();}
     else if(connected)unawaited(_send(hostPeer,{'type':'availability','value':false}));
     link.setForeground(false);
   }
   void resumeForeground(){
-    if(closed||eosLimit!=null||foreground)return;foreground=true;link.setForeground(true);
+    if(closed||foreground)return;foreground=true;link.setForeground(true);
     if(isHost){if(!paused)round?.resume();_publish();}
     else if(connected)unawaited(_send(hostPeer,{'type':'availability','value':true}));
   }

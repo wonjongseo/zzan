@@ -25,7 +25,10 @@ android/key.properties
 *.jks
 *.keystore
 
-# Optional proprietary SDK and local EOS client configuration.
+# Retired SDK downloads and credentials: keep out of Git if still on a developer machine.
 android/app/eos-sdk/
 ios/EOSSDK/
 eos-defines.json
+
+/EOS-SDK-*/
+/EOS-SDK-*.zip

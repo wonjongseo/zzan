@@ -64,18 +64,6 @@ class MainActivity : FlutterActivity() {
                     result.success(true)
                 } catch (_: Exception) { result.success(false) }
             }
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.zzan/eos_bootstrap")
-            .setMethodCallHandler { call, result ->
-                if (call.method != "prepare") { result.notImplemented(); return@setMethodCallHandler }
-                try {
-                    System.loadLibrary("EOSSDK")
-                    val cls = Class.forName("com.epicgames.mobile.eossdk.EOSSDK")
-                    val init = cls.methods.first { it.name == "init" && it.parameterTypes.size == 1 &&
-                        it.parameterTypes[0].isAssignableFrom(javaClass) }
-                    init.invoke(null, this)
-                    result.success(true)
-                } catch (_: Throwable) { result.success(false) }
-            }
         if (speech == null) {
             speech = TextToSpeech(applicationContext) { status ->
                 speechReady = status == TextToSpeech.SUCCESS

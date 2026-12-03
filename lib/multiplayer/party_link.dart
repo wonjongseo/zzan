@@ -7,9 +7,9 @@ import 'dart:typed_data';
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter/services.dart';
 
-/// Only direct local sockets, Nearby Connections, or the optional free EOS
-/// transport are allowed. There is no metered cloud/relay fallback.
-enum LinkMode { lan, nearby, eos }
+/// Only direct local sockets and Nearby Connections are allowed.
+/// There is no metered cloud/relay fallback.
+enum LinkMode { lan, nearby }
 
 /// Only known localizable codes cross the native/UI boundary.
 String connectionErrorKey(Object error, {String fallback = 'connection_failed'}) {

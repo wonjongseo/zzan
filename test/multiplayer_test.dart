@@ -4,7 +4,6 @@ import 'dart:math';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zzan/domain/catalog.dart';
 import 'package:zzan/domain/game.dart';
-import 'package:zzan/multiplayer/eos_limits.dart';
 import 'package:zzan/multiplayer/party_link.dart';
 import 'package:zzan/multiplayer/party_room.dart';
 import 'package:zzan/multiplayer/party_round.dart';
@@ -12,75 +11,8 @@ import 'package:zzan/multiplayer/party_round.dart';
 List<Player> roster(int count)=>List.generate(count,(i)=>Player(i,'Player $i',0xffffffff));
 
 void main(){
-  test('native EOS result categories distinguish service and packet limits',(){
-    expect(EosLimit.fromNativeStatus(2),EosLimit.rate);
-    expect(EosLimit.fromNativeStatus(3),EosLimit.usage);
-    expect(EosLimit.fromNativeStatus(4),EosLimit.packet);
-    expect(EosLimit.fromNativeStatus(0),isNull);
-    expect(EosLimit.fromNativeStatus(1),isNull);
-    expect(EosLimit.fromCode('eos_rate_limited'),EosLimit.rate);
-    expect(EosLimit.fromCode('connection_failed'),isNull);
-  });
-  test('limit gate blocks only temporarily, does not assume midnight reset',(){
-    var now=DateTime(2026,12,2,23,59,45);
-    final gate=EosRetryGate(now:()=>now);
-    gate.check();
-    gate.record(EosLimit.rate);
-    expect(gate.check,throwsA(isA<EosLimitException>()));
-    now=now.add(const Duration(seconds:30));
-    gate.record(EosLimit.usage); // duplicate failure cannot extend the wait
-    expect(gate.active,EosLimit.rate);
-    now=now.add(const Duration(seconds:30));
-    expect(gate.active,isNull);
-    gate.check();
-    gate.record(EosLimit.usage);
-    expect(gate.active,EosLimit.usage);
-  });
-  test('limit when creating or joining a room remains visible and blocks retry',() async {
-    for(final isHost in [true,false]){
-      final link=_LimitedLink(EosLimit.usage);
-      final room=PartyRoom(link,isHost:isHost,nickname:'Player');
-      try{
-        await room.open(code:'invite');
-        expect(room.eosLimit,EosLimit.usage);
-        expect(room.error,EosLimit.usage.code);
-        expect(room.connected,false);
-        link.events.add(const LinkEvent('error','','connection_failed'));
-        link.events.add(const LinkEvent('disconnected','host'));
-        await _flush();
-        await room.reconnect();
-        await room.open(code:'invite');
-        expect(link.attempts,1);
-        expect(room.error,EosLimit.usage.code);
-      }finally{await room.shutdown();room.dispose();}
-    }
-  });
-  test('mid-round EOS limit stops updates and prevents reconnect',() async {
-    final h=_MemoryLink('guest'),g=_MemoryLink('host');h.other=g;g.other=h;
-    final host=PartyRoom(h,isHost:true,nickname:'Host'),guest=PartyRoom(g,isHost:false,nickname:'Guest');
-    addTearDown(()async{await guest.shutdown();await host.shutdown();guest.dispose();host.dispose();});
-    await host.open();await guest.open(code:host.invite);await _flush();
-    guest.ready(true);await _flush();host.start(11);await _flush();
-    expect(guest.connected,true);
-    h.sendLimit=EosLimit.packet;
-    host.action('skillScore',100);await _flush();
-    expect(host.eosLimit,EosLimit.packet);
-    expect(host.round!.paused,true);
-    expect(host.connected,false);
-    final sent=h.sends;
-    await Future<void>.delayed(const Duration(milliseconds:300));
-    host.suspend();host.resumeForeground();
-    host.action('skillScore',200);
-    await _flush();
-    expect(h.sends,sent);
-    expect(host.error,EosLimit.packet.code);
-    g.events.add(LinkEvent('error','',EosLimit.rate.code));
-    await _flush();
-    expect(guest.connected,false);
-    final attempts=g.attempts;
-    await guest.reconnect();
-    expect(g.attempts,attempts);
-    expect(guest.error,EosLimit.rate.code);
+  test('only local transports are offered',(){
+    expect(LinkMode.values,[LinkMode.lan,LinkMode.nearby]);
   });
   test('all 50 games have an eligible multiplayer projection',(){
     expect(PartyRound.gameIds, games.map((g)=>g.id).toSet());
@@ -156,18 +88,13 @@ class _MemoryLink extends PartyLink {
   final String peer;
   late _MemoryLink other;
   bool connected=false;
-  EosLimit? sendLimit;
-  int sends=0,attempts=0;
   @override Future<String> host(String label) async=>'memory';
   @override Future<void> join(String invite) async{
-    attempts++;
     connected=true;other.connected=true;
     other.events.add(LinkEvent('connected',other.peer));
     events.add(LinkEvent('connected',peer));
   }
   @override Future<void> send(String peer,Map<String,dynamic> packet) async {
-    sends++;
-    final limit=sendLimit;if(limit!=null)throw EosLimitException(limit);
     if(connected&&other.connected&&!other.events.isClosed){
       other.events.add(LinkEvent('packet',other.peer,jsonDecode(jsonEncode(packet))));
     }
@@ -178,15 +105,4 @@ class _MemoryLink extends PartyLink {
     if(!other.events.isClosed)other.events.add(LinkEvent('disconnected',other.peer));
   }
   @override Future<void> close() async{await disconnect(peer);await events.close();}
-}
-
-class _LimitedLink extends PartyLink {
-  _LimitedLink(this.limit);
-  final EosLimit limit;
-  int attempts=0;
-  @override Future<String> host(String label) async{attempts++;throw EosLimitException(limit);}
-  @override Future<void> join(String invite) async{attempts++;throw EosLimitException(limit);}
-  @override Future<void> send(String peer,Map<String,dynamic> packet) async{}
-  @override Future<void> disconnect(String peer) async{}
-  @override Future<void> close() async{await events.close();}
 }
