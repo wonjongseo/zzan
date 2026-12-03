@@ -311,6 +311,7 @@ class _ConversationGameState extends GameState<ConversationGame> {
           ),
           TextField(
             controller: input,
+            maxLength:160,
             textInputAction: TextInputAction.done,
             decoration: InputDecoration(labelText: tx('단어', '言葉', 'Word')),
           ),

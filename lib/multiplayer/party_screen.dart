@@ -30,6 +30,7 @@ String linkTitle(LinkMode m)=>switch(m){
 };
 String roomError(String key)=>switch(key){
   'host_disconnected'=>tx('방장과 연결이 끊겼어요. 다시 연결하세요.','ホストとの接続が切れました。再接続してください。','Host disconnected. Reconnect to continue.'),
+  'seat_in_use'=>tx('이미 연결된 참가자 자리예요. 기존 연결이 종료된 후 다시 시도하세요.','すでに接続中の参加者です。以前の接続が終了してから再試行してください。','That seat is still connected. Retry after the previous connection closes.'),
   'room_full_or_started'=>tx('방이 가득 찼거나 게임이 시작됐어요.','満員かゲーム開始済みです。','Room full or game already started.'),
   'nearby_unavailable'=>tx('주변 연결을 사용할 수 없어요. 권한을 확인하거나 Wi-Fi로 연결하세요.','近くの接続を使えません。権限を確認するかWi-Fiを使用してください。','Nearby unavailable. Check permissions or use Wi-Fi.'),
   'permission_denied'=>tx('연결 권한이 필요해요. 기기 설정에서 권한을 허용해 주세요.','接続の権限が必要です。端末の設定で許可してください。','Connection permission is required. Allow it in device settings.'),
@@ -385,7 +386,7 @@ class _RemoteRoundPaneState extends State<RemoteRoundPane>{
       SizedBox(height:190,child:LayoutBuilder(builder:(_,constraints)=>GestureDetector(
         onPanStart:(e)=>addPoint(e.localPosition,constraints.biggest),
         onPanUpdate:(e)=>addPoint(e.localPosition,constraints.biggest),
-        onPanEnd:(_)=>setState((){if(points.length<150)points.add(null);}),
+        onPanEnd:(_)=>setState((){if(points.length<150)points=[...points,null];}),
         child:CustomPaint(painter:PartyDrawingPainter(points),size:Size.infinite),
       ))),
       Row(children:[Expanded(child:OutlinedButton(onPressed:()=>setState(()=>points=[]),child:Text(tx('지우기','消去','Clear')))),
@@ -413,11 +414,12 @@ class PartyDrawingPainter extends CustomPainter{
     for(final p in points){
       if(p==null){previous=null;continue;}
       if(p is! List||p.length!=2)continue;
+      if(p[0] is! num||p[1] is! num||!(p[0] as num).isFinite||!(p[1] as num).isFinite){previous=null;continue;}
       final o=Offset((p[0] as num).toDouble()*s.width,(p[1] as num).toDouble()*s.height);
       if(previous!=null)c.drawLine(previous,o,ink);else c.drawCircle(o,2,ink);
       previous=o;
     }
   }
   @override
-  bool shouldRepaint(covariant PartyDrawingPainter old)=>true;
+  bool shouldRepaint(covariant PartyDrawingPainter old)=>!identical(old.points,points);
 }

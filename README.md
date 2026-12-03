@@ -108,3 +108,7 @@ flutter build ipa --release
 - 박자: 50~160 BPM, 한 기준 시각에 맞춘 박자 및 반 박자. 딸기는 기존 횟수 모드와 선택형 타이밍 판정(준비 1박자 후 8개 반 박자 슬롯)을 제공. 실제 음성/동작 판정은 사람이 합니다.
 - 참가자 그룹 최대 10개 저장/호출/삭제, 35종 대면 시범의 구체적인 단계 표시, 작은 화면/가로/태블릿 테스트 추가.
 - Android Kotlin 2.2.20과 호환을 위해 Nearby 19.3.0 사용. iOS는 AdMob 변경으로 이전 CocoaPods lock을 재생성해야 합니다: `flutter pub get`, `cd ios && pod install --repo-update`. CI가 실제 해석한 lock을 확인합니다. 양 플랫폼 빌드/실기기 QA는 별개입니다.
+
+
+## 최종 안정화
+- [최종 안정화 현황](docs/FINAL_STABILIZATION.md): 50종 다기기 결과 테스트, 프로토콜·세션 경계, 조작/회전/키보드/데이터 상한 및 다국어 회귀. 이전 Android CI에서는 105개 테스트·APK·AAB가 통과했으며, 최신 커밋 및 iOS 결과는 Actions에서 별도로 확인해야 합니다. 앱을 배포하는 데는 실제 서명과 계정 설정도 필요합니다.

@@ -99,6 +99,38 @@ void main() {
     await t.tap(find.byTooltip('Skip round'));await t.pumpAndSettle();await t.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('rotation during 31 preserves the active turn',(t)async{
+    t.view.devicePixelRatio=1;t.view.physicalSize=const Size(390,844);addTearDown(t.view.resetPhysicalSize);addTearDown(t.view.resetDevicePixelRatio);
+    await launch(t,games[1]);final first=find.text('1 · 2 · 3');await t.ensureVisible(first);await t.tap(first);await t.pump();
+    t.view.physicalSize=const Size(844,390);await t.pumpAndSettle();final next=find.text('4 · 5 · 6');expect(next,findsOneWidget);await t.ensureVisible(next);await t.tap(next);await t.pump();expect(t.takeException(),isNull);
+    await t.pumpWidget(const SizedBox.shrink());await t.pump();
+  });
+  testWidgets('word game keyboard and rotation preserve typed text',(t)async{
+    t.view.devicePixelRatio=1;t.view.physicalSize=const Size(390,844);addTearDown(t.view.resetPhysicalSize);addTearDown(t.view.resetDevicePixelRatio);addTearDown(t.view.resetViewInsets);
+    await launch(t,games[44]);final field=find.byType(TextField);await t.ensureVisible(field);await t.enterText(field,'apple');
+    t.view.viewInsets=const FakeViewPadding(bottom:260);await t.pumpAndSettle();expect(t.takeException(),isNull);
+    t.view.physicalSize=const Size(844,390);t.view.viewInsets=const FakeViewPadding(bottom:120);await t.pumpAndSettle();expect(find.text('apple'),findsOneWidget);expect(t.takeException(),isNull);
+    await t.pumpWidget(const SizedBox.shrink());await t.pump();
+  });
+  for(final gameId in [43,49,50]){
+    testWidgets('game $gameId completes all player turns',(t)async{
+      await launch(t,games[gameId-1]);
+      Future<void> press(String label)async{final f=find.widgetWithText(FilledButton,label);await t.ensureVisible(f);await t.tap(f);await t.pump();}
+      for(var i=0;i<games[gameId-1].minPlayers;i++){
+        if(gameId==43){await press('Answered');}else{await press('Start');await press(i==0?'Correct':'Pass');}
+      }
+      await t.pumpAndSettle();expect(find.text('Round results'),findsOneWidget);expect(t.takeException(),isNull);
+      await t.pumpWidget(const SizedBox.shrink());await t.pump();
+    });
+  }
+  testWidgets('369 timeout ends the round',(t)async{
+    await launch(t,games[0]);final start=find.widgetWithText(FilledButton,'Start');await t.ensureVisible(start);await t.tap(start);await t.pump();await t.pump(const Duration(seconds:5));await t.pumpAndSettle();expect(find.text('Round results'),findsOneWidget);
+    await t.pumpWidget(const SizedBox.shrink());await t.pump();
+  });
+  testWidgets('up-down binary search reaches a real result',(t)async{
+    await launch(t,games[25]);for(var i=0;i<8&&find.text('Round results').evaluate().isEmpty;i++){final button=find.widgetWithText(FilledButton,'Guess');await t.ensureVisible(button);await t.tap(button);await t.pumpAndSettle();}
+    expect(find.text('Round results'),findsOneWidget);expect(t.takeException(),isNull);await t.pumpWidget(const SizedBox.shrink());await t.pump();
+  });
   testWidgets('31 reaches a real result', (t) async {
     await launch(t, games[1]);
     for (var n = 1; n <= 28; n += 3) {

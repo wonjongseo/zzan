@@ -108,7 +108,7 @@ class PartyRoom extends ChangeNotifier {
         break;
       case 'packet':
         if(e.data is Packet)_receive(e.peer,e.data as Packet);
-        break;
+        return;
       case 'error':
         final message=e.data?.toString()??'connection_failed';
         error=message;break;
@@ -131,8 +131,8 @@ class PartyRoom extends ChangeNotifier {
     if(isHost&&p['type']=='join'&&sender!=p['token'])return;
     if(_seen[peer]!=null&&_seen[peer]!=sender)return;
     if(number<=(_sequence[peer]??0))return;
-    _seen[peer]=sender;_sequence[peer]=number;
     if(isHost){
+      _seen[peer]=sender;_sequence[peer]=number;
       switch(p['type']){
         case 'join':_join(peer,p);return;
         default:break;
@@ -143,9 +143,10 @@ class PartyRoom extends ChangeNotifier {
       _hostInput(member.id,p);
     }else{
       if(peer!=hostPeer)return;
-      if(p['type']=='reject'){error=p['reason']?.toString()??'connection_failed';unawaited(link.disconnect(peer));return;}
+      if(p['type']=='reject'){error=p['reason']?.toString()??'connection_failed';_notify();unawaited(link.disconnect(peer));return;}
       if(p['type']!='state'||p['snapshot'] is! Map)return;
-      final snap=Map<String,dynamic>.from(p['snapshot'] as Map);
+      final raw=p['snapshot'] as Map;if(raw.keys.any((k)=>k is! String))return;
+      final snap=Map<String,dynamic>.from(raw);
       final version=snap['revision'];
       if(version is! int||version<=lastRevision||snap['me'] is! int)return;
       final incoming=parseRoomRoster(snap);
@@ -153,6 +154,7 @@ class PartyRoom extends ChangeNotifier {
       final newSession=p['session'];
       if(newSession is! String)return;
       if(me>=0&&newSession!=sessionId){error='connection_failed';unawaited(link.disconnect(peer));return;}
+      _seen[peer]=sender;_sequence[peer]=number;
       roster=incoming;sessionId=newSession;me=snap['me'] as int;lastRevision=version;state=snap;
       lastHostPacket=DateTime.now().millisecondsSinceEpoch;_lastHostMicros=_clock.elapsedMicroseconds;connected=true;error='';
       _notify();
@@ -350,6 +352,12 @@ List<Player>? parseRoomRoster(Packet snapshot){
   final round=snapshot['round'];
   if(round!=null){
     if(round is! Map||!PartyRound.gameIds.contains(round['game'])||round['phase'] is! int||round['stage'] is! String||round['buttons'] is! List)return null;
+    final buttons=round['buttons'] as List;if(buttons.length>40||buttons.any((b)=>b is! Map||b['action'] is! String||b['label'] is! List))return null;
+    if(round['stage']=='result'){
+      final result=round['result'];if(result is! Map||result['winners'] is! List||result['losers'] is! List||result['scores'] is! Map||result['note'] is! String||result['skipped'] is! bool)return null;
+      final w=result['winners'] as List,l=result['losers'] as List;
+      if(w.any((v)=>v is! int||!seen.contains(v))||l.any((v)=>v is! int||!seen.contains(v))||w.any(l.contains))return null;
+    }
   }
   final scores=snapshot['scores'];
   if(scores is! Map||scores.entries.any((e)=>e.key is! String||!seen.contains(int.tryParse(e.key as String))||e.value is! int||(e.value as int)<0))return null;

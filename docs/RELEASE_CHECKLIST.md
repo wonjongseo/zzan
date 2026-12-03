@@ -70,3 +70,9 @@ ZZAN — 한 대의 스마트폰으로 친구들과 함께 즐기는 50가지 �
 - [ ] BPM 50/90/160, 정밀 딸기 입력 허용 범위 및 실제 소리·진동 지연, 중단·재시작, 서로 다른 화면과 언어 검증
 - [ ] Android Nearby 19.3.0 및 iOS Podfile.lock 재생성, Android Debug/AAB Release, iOS Simulator/unsigned Release 빌드 통과. CI 산출 lock 파일 검토
 - [ ] 50종 전체 규칙의 결과 분기 및 현지 사용자 설명 이해도, 실제 성능·센서·네트워크 확인
+
+## 최종 안정화 자동 검사 (실기기와 분리)
+- [x] 이전 개선 커밋 47057014: 105 tests/analyze, Android APK/AAB CI 성공 ([로그](https://github.com/wonjongseo/zzan/actions/runs/47136492766))
+- [ ] 최종 커밋: 전체 테스트, Android APK/AAB, iOS simulator/unsigned release. 실제 해석 lock 파일 검토 및 반영.
+- [ ] 50종 네트워크 종료, 입력 경계/재접속/정산, 일부 로컬 결과, 활성 회전/키보드, 무작위 병뚜껑 궤적, 3언어 가이드 구조 검증 통과.
+- [ ] 나머지 로컬 엔진 세부 승패 분기·수동 UI 경로 및 원어민 번역·규칙 검수. 실기기 필요 항목과 별개로 추적.

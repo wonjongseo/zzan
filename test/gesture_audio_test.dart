@@ -28,6 +28,16 @@ void main() {
       expect(strong.score, greaterThanOrEqualTo(0));
     },
   );
+  test('cap trajectories are finite, bounded and finish at the scored point',(){
+    final random=math.Random(72);
+    for(var i=0;i<1000;i++){
+      final input=flick(dx:(random.nextDouble()-.5)*.8,dy:-.1-random.nextDouble()*.9,vx:(random.nextDouble()-.5)*8,vy:-random.nextDouble()*6);
+      final shot=CapShot.from(input,challenge:i.isEven);if(shot==null)continue;
+      expect(shot.path.every((p)=>p.x.isFinite&&p.y.isFinite&&p.x>=.10&&p.x<=.90&&p.y>=.09&&p.y<=CapShot.startY),isTrue);
+      expect(shot.positionAt(1),(x:shot.x,y:shot.y));expect(shot.score,greaterThanOrEqualTo(0));
+    }
+    expect(CapShot.from(flick(dx:double.nan)),isNull);expect(CapShot.from(flick(vy:double.infinity)),isNull);
+  });
   test('wheel pointer lands on the picked player for every participant and direction', () {
     for (int count = 2; count <= 10; count++) {
       for (int pick = 0; pick < count; pick++) {

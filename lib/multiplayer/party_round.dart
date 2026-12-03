@@ -352,7 +352,7 @@ class PartyRound {
       scores[id]=value as num;done.add(id);if(done.length==ids.length)_rank(lower:[11,16,18,27].contains(gameId));return true;
     }
     final view=viewFor(id);
-    final allowed=(view['buttons'] as List).any((b)=>b['action']==action&&b['value']==value);
+    final allowed=(view['buttons'] as List).any((b)=>b['action']==action&&b['value']==value&&(b['value'] is! int||value is int));
     if(!allowed&&(view['input'] is! Map||view['input']['action']!=action))return false;
     switch(gameId){
       case 1:
@@ -362,7 +362,7 @@ class PartyRound {
         final stamp=now();
         if(lastTap!=null&&tapAt!=null&&stamp-tapAt!<=180){finish(GameResult(losers:[lastTap!,id],winners:ids.where((p)=>p!=id&&p!=lastTap)));break;}
         done.add(id);tapAt=stamp;lastTap=id;
-        if(done.length>=ids.length-1){deadline=min(deadline,stamp+180);}
+        if(done.length>=ids.length-1){deadline=min(deadline,stamp+181);}
         break;
       case 4:stack.add(id);if(stack.length==ids.length*2)lose(stack[rng.nextInt(stack.length)]);else _next();break;
       case 5:case 6:case 8:case 9:case 10:
@@ -490,7 +490,8 @@ class PartyRound {
     if(paused||result!=null||deadline==0||now()<deadline)return false;
     deadline=0;
     switch(gameId){
-      case 1:case 22:case 44:case 45:lose(active);break;
+      case 44:if(stage=='wordJudge'){finish(GameResult(skipped:true));}else{lose(active);}break;
+      case 1:case 22:case 45:lose(active);break;
       case 3:final missing=ids.where((p)=>!done.contains(p)).toList();finish(GameResult(losers:missing,winners:done));break;
       case 5:case 6:case 8:case 9:case 10:_phase('judge');break;
       case 7:

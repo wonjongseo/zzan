@@ -602,7 +602,7 @@ class _SkillGameState extends GameState<SkillGame> {
                         refresh(() => expected++);
                         if (expected == 10) {
                           finishPlayer(
-                            watch.elapsedMilliseconds + errors * 1000,
+                            min(120000,watch.elapsedMilliseconds + errors * 1000),
                           );
                         }
                       } else {

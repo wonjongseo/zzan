@@ -95,6 +95,10 @@ void main(){
       final scores=Map.of(ledger.scores);expect(ledger.settle(0,result,r.players),isFalse);expect(ledger.scores,scores);
     });
   }
+  test('integer buttons reject numeric double impostors without throwing',(){
+    final r=PartyRound(2,roster(2));expect(r.act(0,r.phase,'add',1.0),isFalse);expect(r.count,1);expect(r.act(0,r.phase,'add',1),isTrue);
+    final s=PartyRound(23,roster(2));expect(s.act(0,s.phase,'switch',s.secret.toDouble()),isFalse);expect(s.result,isNull);
+  });
   test('invalid skill units and ties are consistent',(){
     final r=PartyRound(11,roster(2));
     for(final v in [10001,-1,0.5,double.infinity,'1']){expect(r.act(0,r.phase,'skillScore',v),isFalse);}
@@ -113,7 +117,7 @@ void main(){
   test('word judge and bomb deadlines end rather than stall',(){
     var time=1000;
     final r=PartyRound(44,roster(2),now:()=>time);
-    expect(r.act(r.active,r.phase,'word','apple'),isTrue);time=r.deadline;expect(r.tick(),isTrue);expect(r.result!.losers,{0});
+    expect(r.act(r.active,r.phase,'word','apple'),isTrue);time=r.deadline;expect(r.tick(),isTrue);expect(r.result!.skipped,isTrue);expect(r.result!.losers,isEmpty);
     final b=PartyRound(22,roster(2),now:()=>time);expect(b.act(0,b.phase,'begin',null),isTrue);time=b.deadline;expect(b.tick(),isTrue);expect(b.result!.losers,{0});
   });
 }

@@ -34,3 +34,7 @@ Run from repo root: `flutter pub get`, `flutter analyze`, `flutter test`, `flutt
 
 ## 기존 P0/P1 요구사항 보완
 See [REQUIREMENT_AUDIT.md](REQUIREMENT_AUDIT.md) for actual changes, scope and remaining gates. Baseline 98 tests passed on Dart 3.10.8, native build errors identified; new CI results pending. No device or native-speaker review claimed.
+
+
+## Final stabilization
+Prior Android workflow 47136492766 passed analyze, 105 tests, debug APK and release AAB. The new branch adds network terminal scenarios for all 50 games, invalid packets, bounded queues and gesture/lifecycle regression; new CI must be independently verified. See [FINAL_STABILIZATION.md](FINAL_STABILIZATION.md).

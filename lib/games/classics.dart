@@ -227,7 +227,7 @@ class _ClassicGameState extends GameState<ClassicGame> {
                         ? null
                         : () {
                             final old = tapClock?.elapsedMilliseconds ?? 1000;
-                            if (lastTapId != null && old < 180) {
+                            if (lastTapId != null && old <= 180) {
                               finish(
                                 GameResult(
                                   losers: [lastTapId!, p.id],
@@ -246,7 +246,7 @@ class _ClassicGameState extends GameState<ClassicGame> {
                             tap();
                             refresh(() => pressed.add(p.id));
                             if (pressed.length == players.length - 1) {
-                              later(const Duration(milliseconds: 220), () {
+                              later(const Duration(milliseconds: 181), () {
                                 final remaining = players.where(
                                   (p) => !pressed.contains(p.id),
                                 );
