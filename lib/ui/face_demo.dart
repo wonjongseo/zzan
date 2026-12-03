@@ -5,7 +5,7 @@ class FaceDemo extends StatelessWidget{
   const FaceDemo({super.key,required this.id,required this.frame,this.reduced=false});
   final int id,frame;
   final bool reduced;
-  @override Widget build(BuildContext context)=>SizedBox(height:150,width:double.infinity,child:RepaintBoundary(child:TweenAnimationBuilder<double>(key:ValueKey((id,frame)),tween:Tween(begin:0.0,end:1.0),duration:Duration(milliseconds:reduced||MediaQuery.disableAnimationsOf(context)?0:650),builder:(_,t,__)=>CustomPaint(painter:_FacePainter(id,frame,Theme.of(context).colorScheme.primary,t)))));
+  @override Widget build(BuildContext context)=>SizedBox(height:168,width:double.infinity,child:RepaintBoundary(child:TweenAnimationBuilder<double>(key:ValueKey((id,frame)),tween:Tween(begin:0.0,end:1.0),duration:Duration(milliseconds:reduced||MediaQuery.disableAnimationsOf(context)?0:650),builder:(_,t,__)=>CustomPaint(painter:_FacePainter(id,frame,Theme.of(context).colorScheme.primary,t)))));
 }
 class _FacePainter extends CustomPainter{
   _FacePainter(this.id,this.frame,this.accent,this.progress);
@@ -90,6 +90,7 @@ class _FacePainter extends CustomPainter{
         if(id==10){if(frame<4&&i==frame)gesture='point';if(frame>=4&&(i==0||i==3))gesture='raise';}
         if(id==8&&i==step)gesture='clap';
         if(id==7&&i==step)gesture='clap';
+        if(id==41&&i==step)gesture='raise';
         if(id==36&&frame==2||id==29&&i==step)gesture='point';
         if(id==41&&frame<3||id==46&&i==step)gesture='raise';
         person(c,Offset(320/(count+1)*(i+1),45),i,i==step,gesture:gesture);
@@ -103,6 +104,12 @@ class _FacePainter extends CustomPainter{
         final spacing=320/5;
         final pairs=frame==0?[(0,1),(0,2)]:[(1,3),(2,3)];
         for(final p in pairs){final a=Offset(spacing*(p.$1+1),18),b=Offset(spacing*(p.$2+1),18);line(c,a,b,accent,2);line(c,b,b-const Offset(7,5),accent,2);}
+      }
+      if(id==41){final fingers=[5,5,4,0][frame.clamp(0,3).toInt()];for(var i=0;i<5;i++){final x=124+i*18.0;line(c,Offset(x,132),Offset(x,i<fingers?116:129),i<fingers?accent:Colors.white38,6);}label(c,'$fingers',const Offset(160,148),12);}
+      if(id==48){
+        final boxes=[const Rect.fromLTWH(60,118,54,34),const Rect.fromLTWH(133,118,54,34),const Rect.fromLTWH(206,118,54,34)];
+        for(var i=0;i<3;i++){c.drawRRect(RRect.fromRectAndRadius(boxes[i],const Radius.circular(5)),Paint()..color=i<=frame?colors[i].withValues(alpha:.35):Colors.white12);label(c,i==1?'?':i<=frame?'✎':'…',boxes[i].center,16);}
+        label(c,'→',const Offset(123,134));label(c,'→',const Offset(196,134));
       }
       if(id==3&&frame==2){label(c,'3',const Offset(128,12),16);label(c,'3 ✕',const Offset(196,12),16);}
       if(id==2||id==26||id==7||id==9||id==44||id==45||id==50){

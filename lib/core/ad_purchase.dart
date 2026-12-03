@@ -41,10 +41,7 @@ class AdPurchaseService extends GetxService {
       final response=await InAppPurchase.instance.queryProductDetails({productId});
       product.value=response.productDetails.firstWhereOrNull((p)=>p.id==productId);
       if(product.value==null){status.value='unavailable';}
-      if(Platform.isIOS){
-        final owned=await _native.invokeMethod<bool>('verifyEntitlement',productId);
-        if(owned!=null&&owned!=ads.removed.value)await _grant(owned);
-      }
+      await _syncOwnership();
     }catch(_){status.value='error';}finally{busy.value=false;}
   }
   Future<void> buy() async{
@@ -61,14 +58,25 @@ class AdPurchaseService extends GetxService {
     busy.value=true;status.value='';
     try{
       await InAppPurchase.instance.restorePurchases();
-      if(Platform.isIOS){
-        final verified=await _native.invokeMethod<bool>('verifyEntitlement',productId);
-        if(verified!=null)await _grant(verified);
-      }
+      await _syncOwnership();
       // Purchase stream performs verification and grants; never infer ownership
       // simply from restorePurchases() returning normally.
       if(status.value.isEmpty)status.value='restoreRequested';
     }catch(_){status.value='error';}finally{busy.value=false;}
+  }
+  Future<void> _syncOwnership() async{
+    if(Platform.isIOS){
+      final verified=await _native.invokeMethod<bool>('verifyEntitlement',productId);
+      if(verified!=null&&verified!=ads.removed.value)await _grant(verified);
+    }else if(Platform.isAndroid){
+      final addition=InAppPurchase.instance.getPlatformAddition<InAppPurchaseAndroidPlatformAddition>();
+      final response=await addition.queryPastPurchases();
+      if(response.error!=null)return; // keep last verified result if store is unavailable
+      final matching=response.pastPurchases.where((p)=>p.productID==productId).toList();
+      var owned=false;
+      for(final p in matching){if((p.status==PurchaseStatus.purchased||p.status==PurchaseStatus.restored)&&await _verify(p)){owned=true;}}
+      if(owned!=ads.removed.value)await _grant(owned);
+    }
   }
   Future<bool> _verify(PurchaseDetails p)async{
     if(p.productID!=productId)return false;

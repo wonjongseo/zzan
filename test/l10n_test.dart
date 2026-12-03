@@ -69,7 +69,7 @@ void main() {
       }
       expect(roomError('permission_denied'), isNotEmpty);
       expect(roomError('nearby_service_unavailable'), isNotEmpty);
-      expect(roomError('nearby_service_unavailable'), isNotEmpty);
+      expect(roomError('invalid_invite'), isNotEmpty);
     }
     tester.binding.platformDispatcher.localesTestValue = [const Locale('ko')];
     await tester.pumpAndSettle();

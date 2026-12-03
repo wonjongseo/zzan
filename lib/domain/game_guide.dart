@@ -230,9 +230,9 @@ const gameGuides = <int, GameGuide>{
     'Check the displayed route or category.|Enter a unique relevant word within ten seconds; friends judge whether it fits.|Timeout or giving up loses. Twenty unique accepted words earns a shared win.',
   ),
   45: GameGuide(
-    '첫 사람은 임의의 단어를 입력해요.|다음 사람은 앞 단어의 마지막 글자로 시작하고 중복되지 않는 단어를 10초 안에 제출해요. 예: 사과→과일.|시간 초과나 포기로 패배, 20개 성공하면 공동 승리예요. 사전 검증은 그룹이 맡아요.',
-    '最初の人は自由に単語を入力。|次の人は前の単語の最後の文字から始まる未使用語を10秒以内に入力。|時間切れ・ギブアップで負け。20個で全員勝利。語の正しさは仲間が判定。',
-    'The first player enters any word.|The next must start with the previous word’s last character and be unique, within ten seconds. Example: cat → tree.|Timeout or giving up loses; twenty words is a shared win. Friends judge valid words.',
+    '첫 사람은 임의의 단어를 입력해요.|다음 사람은 앞 단어의 마지막 글자로 시작하고 중복되지 않는 단어를 10초 안에 제출해요. 예: 사과→과일.|시간 초과나 포기로 패배, 일본어 단어가 ん/ン으로 끝나도 패배해요. 20개 성공하면 공동 승리예요. 사전 검증은 그룹이 맡아요.',
+    '最初の人は自由に単語を入力。|次の人は前の単語の最後の文字から始まる未使用語を10秒以内に入力。|時間切れ・ギブアップ、または「ん・ン」で終わると負け。20個で全員勝利。語の正しさは仲間が判定。',
+    'The first player enters any word.|The next must start with the previous word’s last character and be unique, within ten seconds. Example: cat → tree.|Timeout, giving up, or a Japanese word ending in ん/ン loses. Twenty words is a shared win. Friends judge valid words.',
   ),
   46: GameGuide(
     '참가자 순서에 따라 두 팀으로 나뉘어요.|팀당 30초 동안 한 명이 제시어를 말하지 않고 몸짓으로 표현해요. 팀원들이 맞히면 성공, 못 맞히면 패스.|더 많은 제시어를 맞힌 팀이 승리해요.',

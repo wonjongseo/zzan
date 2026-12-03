@@ -825,7 +825,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
         ListTile(
-          title: const Text('ZZAN · 1.4.2'),
+          title: const Text('ZZAN · 1.5.0'),
           subtitle: Text(tx('게임 50종 · 가입 불필요 · 오프라인 우선', '50ゲーム · 登録不要 · オフライン優先', '50 games · No account · Offline first')),
         ),
         ListTile(
@@ -833,7 +833,7 @@ class _HomeScreenState extends State<HomeScreen> {
           onTap: () => showLicensePage(
             context: context,
             applicationName: 'ZZAN',
-            applicationVersion: '1.4.2',
+            applicationVersion: '1.5.0',
           ),
         ),
       ],

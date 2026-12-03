@@ -40,7 +40,7 @@ class AdService extends GetxService {
     else {await initialize();}
   }
   InterstitialAd? _interstitial;
-  bool _loading = false;
+  bool _loading = false, _initializing=false, _showing=false;
   DateTime? _lastShown;
   int _completed = 0;
   final SharedPreferences prefs;
@@ -62,8 +62,9 @@ class AdService extends GetxService {
             : 'ca-app-pub-3940256099942544/4411468910')
       : (Platform.isAndroid ? androidInterstitial : iosInterstitial);
   Future<void> initialize() async {
-    if (removed.value || !supported || (!testMode && !liveMode)) return;
+    if (removed.value || _initializing || available.value || !supported || (!testMode && !liveMode)) return;
     if (bannerId.isEmpty && interstitialId.isEmpty) return;
+    _initializing=true;
     try {
       if (!testMode) {
         final c = Completer<void>();
@@ -85,7 +86,7 @@ class AdService extends GetxService {
       if(removed.value)return;
       available.value = true;
       loadInterstitial();
-    } catch (_) {}
+    } catch (_) {} finally{_initializing=false;}
   }
 
   void loadInterstitial() {
@@ -112,7 +113,7 @@ class AdService extends GetxService {
   }
 
   Future<void> completedSession() async {
-    if (removed.value || !available.value) return;
+    if (removed.value || !available.value || _showing) return;
     if (!testMode && !await ConsentInformation.instance.canRequestAds()) return;
     _completed++;
     await prefs.setInt('adSessions', _completed);
@@ -130,6 +131,7 @@ class AdService extends GetxService {
       return;
     }
     _interstitial = null;
+    _showing=true;
     final done = Completer<void>();
     ad.fullScreenContentCallback = FullScreenContentCallback(
       onAdDismissedFullScreenContent: (a) {
@@ -151,7 +153,7 @@ class AdService extends GetxService {
       await done.future;
     } catch (_) {
       ad.dispose();
-    }
+    } finally{_showing=false;}
   }
 
   Future<void> privacyOptions() async {
