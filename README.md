@@ -68,7 +68,7 @@ flutter build ipa --release
 
 ## 소스 구성
 
-- `lib/multiplayer/`: 방장 중심 다기기 게임, LAN/Nearby, 선택적 EOS P2P.
+- `lib/multiplayer/`: 방장 중심 다기기 게임, LAN/Nearby 직접 연결.
 - `lib/domain/`: 참가자, 게임 50종 정의, 승패·점수.
 - `lib/ui/`: 50종 자체 벡터 일러스트와 마스코트, 게임 설명, 공통 연출.
 - `lib/games/`: 다섯 게임군의 실제 인터랙션, 공통 게임 수명주기.
@@ -94,3 +94,5 @@ flutter build ipa --release
 - 홈 → 박자·타이머: 50~160 BPM 및 구호 음성 연습, 5~90초 타이머. 설정 → 내 콘텐츠에서 질문·제시어·미션 추가. 중단된 단일 기기 세션은 홈에서 완료된 라운드 경계부터 복구합니다.
 - Android 출시 서명: `android/key.properties`에 storeFile(절대 경로 또는 android 기준 상대 경로), storePassword, keyAlias, keyPassword를 설정합니다. 파일과 키는 Git에 포함하지 않습니다. 키 미설정 시 unsigned release이며 실기기 설치용은 debug를 사용합니다. iOS 서명은 Xcode에서 설정합니다.
 - [P0/P1 구현 및 미검증 목록](docs/P0_P1_STATUS.md)
+
+- 원거리 멀티플레이는 현재 제공하지 않습니다. 향후 검토 조건은 [SPEC.md](SPEC.md)의 원거리 멀티플레이 항목을 참조하세요.
