@@ -5,6 +5,12 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+val signingFile = rootProject.file("key.properties")
+val releaseKeys = java.util.Properties().apply { if (signingFile.exists()) signingFile.inputStream().use { load(it) } }
+val signingFields = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
+val hasReleaseKeys = signingFields.all { !releaseKeys.getProperty(it).isNullOrBlank() }
+if (signingFile.exists() && !hasReleaseKeys) error("android/key.properties is incomplete")
+
 val enableEosSdk = file("eos-sdk/include/eos_sdk.h").exists() && file("eos-sdk/EOSSDK.aar").exists()
 
 android {
@@ -39,11 +45,18 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (hasReleaseKeys) create("storeRelease") {
+            storeFile = rootProject.file(releaseKeys.getProperty("storeFile"))
+            storePassword = releaseKeys.getProperty("storePassword")
+            keyAlias = releaseKeys.getProperty("keyAlias")
+            keyPassword = releaseKeys.getProperty("keyPassword")
+        }
+    }
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // No private signing credentials are committed. Without key.properties, build unsigned for QA.
+            if (hasReleaseKeys) signingConfig = signingConfigs.getByName("storeRelease")
         }
     }
 }

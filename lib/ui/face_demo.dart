@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
-import '../core/l10n.dart';
 
 class FaceDemo extends StatelessWidget{
   const FaceDemo({super.key,required this.id,required this.frame});
   final int id,frame;
-  @override Widget build(BuildContext context)=>SizedBox(height:150,width:double.infinity,child:RepaintBoundary(child:CustomPaint(painter:_FacePainter(id,frame,Theme.of(context).colorScheme.primary))));
+  @override Widget build(BuildContext context)=>SizedBox(height:150,width:double.infinity,child:RepaintBoundary(child:TweenAnimationBuilder<double>(key:ValueKey((id,frame)),tween:Tween(begin:0.0,end:1.0),duration:Duration(milliseconds:MediaQuery.disableAnimationsOf(context)?0:280),builder:(_,t,__)=>CustomPaint(painter:_FacePainter(id,frame,Theme.of(context).colorScheme.primary,t)))));
 }
 class _FacePainter extends CustomPainter{
-  _FacePainter(this.id,this.frame,this.accent);
+  _FacePainter(this.id,this.frame,this.accent,this.progress);
+  final double progress;
   final int id,frame;
   final Color accent;
   final colors=[const Color(0xffD6FF54),const Color(0xffC5A7FF),const Color(0xff64D9FF),const Color(0xffFF8C75),const Color(0xffFFC85B)];
@@ -19,7 +19,7 @@ class _FacePainter extends CustomPainter{
   void hand(Canvas c,Offset p,Color color,{bool up=false}){
     c.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center:p,width:up?12:24,height:up?24:12),const Radius.circular(5)),Paint()..color=color);
     for(var i=0;i<4;i++){
-      final a=up?p+Offset(-4+i*3,-8):p+Offset(8,-4+i*3);
+      final a=up?p+Offset(-4+i*3.0,-8):p+Offset(8,-4+i*3.0);
       final b=up?a+const Offset(0,-7):a+const Offset(7,0);
       line(c,a,b,color,2.7);
     }
@@ -39,6 +39,7 @@ class _FacePainter extends CustomPainter{
     if(gesture=='raise'){l=p+const Offset(-24,-12);r=p+const Offset(24,-12);}
     if(gesture=='point'){r=p+const Offset(35,12);}
     if(gesture=='carrot'){l=p+const Offset(-3,9);r=p+const Offset(3,14);}
+    l=Offset.lerp(p+const Offset(-23,39),l,progress)!;r=Offset.lerp(p+const Offset(23,39),r,progress)!;
     line(c,left,l,skin,5);line(c,right,r,skin,5);hand(c,l,skin,up:true);hand(c,r,skin,up:true);
     label(c,String.fromCharCode(65+n),p+const Offset(0,57));
   }
@@ -74,5 +75,5 @@ class _FacePainter extends CustomPainter{
     }
     c.restore();
   }
-  @override bool shouldRepaint(covariant _FacePainter old)=>old.id!=id||old.frame!=frame||old.accent!=accent;
+  @override bool shouldRepaint(covariant _FacePainter old)=>old.id!=id||old.frame!=frame||old.accent!=accent||old.progress!=progress;
 }

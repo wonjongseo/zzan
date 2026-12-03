@@ -57,7 +57,7 @@ class AppSettings extends GetxController with WidgetsBindingObserver {
     strength.value = prefs.getDouble('strength') ?? 1;
     volume.value = prefs.getDouble('volume') ?? .75;
     musicVolume.value = prefs.getDouble('musicVolume') ?? .35;
-    favorites.addAll((prefs.getStringList('favorites') ?? []).map(int.parse));
+    favorites.addAll((prefs.getStringList('favorites') ?? []).map(int.tryParse).whereType<int>().where((v)=>v>=1&&v<=50));
     savedNames.assignAll(prefs.getStringList('names') ?? []);
     recentGames.assignAll((prefs.getStringList('recentGames')??[]).map(int.tryParse).whereType<int>().where((id)=>id>=1&&id<=50).take(20));
     customQuestions.assignAll(prefs.getStringList('customQuestions')??[]);
@@ -128,12 +128,12 @@ class AppSettings extends GetxController with WidgetsBindingObserver {
     prefs.setStringList('names', names);
   }
 
-  void record(
+  Future<void> record(
     List<Player> players,
     Map<int, int> scores,
     int rounds,
     String mode, {String? sessionId}
-  ) {
+  ) async {
     if(sessionId!=null&&history.any((r)=>r['sessionId']==sessionId))return;
     history.insert(0, {
       if(sessionId!=null)'sessionId':sessionId,
@@ -145,7 +145,7 @@ class AppSettings extends GetxController with WidgetsBindingObserver {
           .toList(),
     });
     if (history.length > 100) history.removeLast();
-    prefs.setString('history', jsonEncode(history));
+    await prefs.setString('history', jsonEncode(history));
   }
 
   Future<void> clearPartyData() async {

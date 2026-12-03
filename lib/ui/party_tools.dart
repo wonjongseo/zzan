@@ -14,7 +14,7 @@ class _PartyToolsScreenState extends State<PartyToolsScreen> with WidgetsBinding
   FeedbackService get fx=>Get.find<FeedbackService>();
   bool get running=>rhythm?.isActive??false;
   @override void initState(){super.initState();WidgetsBinding.instance.addObserver(this);}
-  void stop(){rhythm?.cancel();countdown?.cancel();if(mounted)setState((){});}
+  void stop(){rhythm?.cancel();countdown?.cancel();fx.stopNarration();if(mounted)setState((){});}
   void toggle(){
     if(running){rhythm?.cancel();setState((){});return;}
     beat=0;
@@ -36,7 +36,7 @@ class _PartyToolsScreenState extends State<PartyToolsScreen> with WidgetsBinding
     });
   }
   @override void didChangeAppLifecycleState(AppLifecycleState state){if(state!=AppLifecycleState.resumed)stop();}
-  @override void dispose(){WidgetsBinding.instance.removeObserver(this);rhythm?.cancel();countdown?.cancel();super.dispose();}
+  @override void dispose(){WidgetsBinding.instance.removeObserver(this);rhythm?.cancel();countdown?.cancel();fx.stopNarration();super.dispose();}
   @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:Text(tx('박자·타이머','リズム・タイマー','Rhythm & timer'))),body:SafeArea(child:ListView(padding:const EdgeInsets.all(20),children:[
     Text(tx('4박자 연습','4拍の練習','Four-beat practice'),style:Theme.of(context).textTheme.headlineSmall),
     Text('$bpm BPM'),
@@ -50,6 +50,8 @@ class _PartyToolsScreenState extends State<PartyToolsScreen> with WidgetsBinding
     Center(child:Text('$remaining',style:const TextStyle(fontSize:64,fontWeight:FontWeight.bold))),
     FilledButton(onPressed:startCountdown,child:Text(tx('타이머 시작','タイマー開始','Start timer'))),
     OutlinedButton(onPressed:(){countdown?.cancel();setState(()=>remaining=seconds);},child:Text(tx('초기화','リセット','Reset'))),
+    Text(tx('구호 연습','掛け声の練習','Practice chants'),style:Theme.of(context).textTheme.titleLarge),
+    for(final phrase in [tx('아파트 아파트','アパトゥ アパトゥ','Apateu apateu'),tx('바니바니 당근당근','バニバニ タングン タングン','Bani bani danggeun danggeun'),tx('아싸 홍삼 에브리바디 홍삼','アッサ ホンサム エブリバディ ホンサム','Assa hongsam everybody hongsam'),tx('아이엠그라운드 자기소개하기','アイアムグラウンド 自己紹介','I am ground introduce yourself')]) ListTile(title:Text(phrase),trailing:const Icon(Icons.volume_up),onTap:()async{final ok=await fx.speakTutorial(phrase,tx('ko-KR','ja-JP','en-US'));if(!ok&&mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tx('음성 팩을 확인하세요','音声パックを確認','Check installed voice pack'))));}),
     Text(tx('효과음·진동은 앱 설정을 따릅니다.','音・振動はアプリ設定に従います。','Sound and vibration follow app settings.')),
   ])));
 }

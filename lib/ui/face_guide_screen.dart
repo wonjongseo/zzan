@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 import '../core/services.dart';
 import 'party_tools.dart';
 import 'face_demo.dart';
+import '../domain/house_rules.dart';
 import '../domain/game.dart';
 import '../domain/face_guide.dart';
 
@@ -17,12 +18,13 @@ class FaceGuideScreen extends StatefulWidget {
 }
 class _FaceGuideScreenState extends State<FaceGuideScreen> with WidgetsBindingObserver {
   bool voice=false;
+  int variant=0;
   int bpm=80;
   FeedbackService? get fx=>Get.isRegistered<FeedbackService>()?Get.find<FeedbackService>():null;
   @override void initState(){super.initState();WidgetsBinding.instance.addObserver(this);}
   void stop(){timer?.cancel();fx?.stopNarration();if(mounted)setState((){});}
   @override void didChangeAppLifecycleState(AppLifecycleState state){if(state!=AppLifecycleState.resumed)stop();}
-  void speak(){if(voice)fx?.speakTutorial(faceGuides[widget.game.id]!.frameAt(widget.game.id,frame),tx('ko-KR','ja-JP','en-US'));}
+  Future<void> speak() async {if(!voice||fx==null)return;final ok=await fx!.speakTutorial(faceGuides[widget.game.id]!.frameAt(widget.game.id,frame),tx('ko-KR','ja-JP','en-US'));if(!ok&&mounted&&voice){setState(()=>voice=false);ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tx('기기 음성 팩이 필요해요. 자막은 계속 제공돼요.','端末の音声が必要です。字幕は利用できます。','Device voice pack unavailable. Captions remain available.'))));}}
   int frame=0;
   Timer? timer;
   bool get playing=>timer?.isActive??false;
@@ -37,6 +39,7 @@ class _FaceGuideScreenState extends State<FaceGuideScreen> with WidgetsBindingOb
   @override void dispose(){WidgetsBinding.instance.removeObserver(this);timer?.cancel();fx?.stopNarration();super.dispose();}
   @override Widget build(BuildContext context){
     final guide=faceGuides[widget.game.id]!;
+    final variants=houseRules(widget.game.id);
     final labels=[tx('준비','準備','Setup'),tx('진행','進行','Play'),tx('실수·결과','ミス・結果','Mistakes & result')];
     return Scaffold(appBar:AppBar(title:Text(widget.game.name)),body:SafeArea(child:ListView(padding:const EdgeInsets.all(18),children:[
       Text(tx('휴대폰 없이 함께','スマホなしで遊ぶ','Play face to face'),style:Theme.of(context).textTheme.headlineSmall),
@@ -47,9 +50,9 @@ class _FaceGuideScreenState extends State<FaceGuideScreen> with WidgetsBindingOb
         const SizedBox(height:18),
         SizedBox(height:90,child:Center(child:AnimatedSwitcher(duration:const Duration(milliseconds:250),child:Text(guide.frameAt(widget.game.id,frame),key:ValueKey(frame),textAlign:TextAlign.center,style:const TextStyle(fontSize:26,fontWeight:FontWeight.bold))))),
         Row(mainAxisAlignment:MainAxisAlignment.center,children:[
-          IconButton(tooltip:tx('이전','前へ','Previous'),onPressed:frame==0?null:(){timer?.cancel();setState(()=>frame--);},icon:const Icon(Icons.skip_previous)),
+          IconButton(tooltip:tx('이전','前へ','Previous'),onPressed:frame==0?null:(){stop();setState(()=>frame--);speak();},icon:const Icon(Icons.skip_previous)),
           FilledButton.icon(onPressed:toggle,icon:Icon(playing?Icons.pause:Icons.play_arrow),label:Text(playing?tx('정지','停止','Pause'):tx('시범 재생','見本再生','Play example'))),
-          IconButton(tooltip:tx('다음','次へ','Next'),onPressed:frame+1>=guide.frames.length?null:(){timer?.cancel();setState(()=>frame++);},icon:const Icon(Icons.skip_next)),
+          IconButton(tooltip:tx('다음','次へ','Next'),onPressed:frame+1>=guide.frames.length?null:(){stop();setState(()=>frame++);speak();},icon:const Icon(Icons.skip_next)),
         ]),
         Text('${frame+1} / ${guide.frames.length}'),
         Wrap(alignment:WrapAlignment.center,spacing:8,children:[
@@ -58,12 +61,18 @@ class _FaceGuideScreenState extends State<FaceGuideScreen> with WidgetsBindingOb
         ]),
       ]))),
       for(var i=0;i<guide.steps.length;i++) Card(child:Padding(padding:const EdgeInsets.all(15),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(labels[i],style:TextStyle(fontWeight:FontWeight.bold,color:Theme.of(context).colorScheme.primary)),const SizedBox(height:5),Text(guide.steps[i],style:const TextStyle(fontSize:17,height:1.5))]))),
+      if(variants.isNotEmpty)...[
+        Text(tx('실제 모임용 변형 규칙','対面用アレンジ','House-rule variants'),style:Theme.of(context).textTheme.titleLarge),
+        Wrap(spacing:8,children:[ChoiceChip(label:Text(tx('기본','基本','Standard')),selected:variant==0,onSelected:(_)=>setState(()=>variant=0)),for(var i=0;i<variants.length;i++) ChoiceChip(label:Text(variants[i].$1),selected:variant==i+1,onSelected:(_)=>setState(()=>variant=i+1))]),
+        if(variant>0) Text(variants[variant-1].$2),
+        Text(tx('시범 영상은 기본 규칙 예시예요. 변형은 실제 대면 진행에 적용하세요.','見本は基本ルールです。アレンジは対面で適用。','The demonstration shows standard rules; use variants during face-to-face play.')),
+      ],
       Text(tx('모임마다 규칙이 다를 수 있어요. 시작 전에 합의하고 음주나 미션은 강제하지 마세요.','グループごとにルールが異なります。事前に確認し、飲酒やミッションは強制しないでください。','House rules vary. Agree before starting; drinking and challenges are optional.')),
       const SizedBox(height:12),
       FilledButton.icon(onPressed:(){stop();if(Get.isRegistered<AppSettings>())Get.find<AppSettings>().played(widget.game.id);Navigator.pop(context);},icon:const Icon(Icons.groups),label:Text(tx('규칙 확인 완료 · 대면으로 시작','ルール確認・対面で開始','Ready · play face to face'))),
       OutlinedButton.icon(onPressed:(){stop();Navigator.push(context,MaterialPageRoute(builder:(_)=>const PartyToolsScreen()));},icon:const Icon(Icons.timer),label:Text(tx('박자·타이머 열기','リズム・タイマー','Open rhythm & timer'))),
       const SizedBox(height:16),
-      OutlinedButton.icon(onPressed:(){timer?.cancel();setState((){});widget.onDigital();},icon:const Icon(Icons.smartphone),label:Text(tx('앱으로 플레이 (변형 규칙)','スマホ版で遊ぶ（アレンジ）','Play phone variant'))),
+      OutlinedButton.icon(onPressed:(){stop();widget.onDigital();},icon:const Icon(Icons.smartphone),label:Text(tx('앱으로 플레이 (변형 규칙)','スマホ版で遊ぶ（アレンジ）','Play phone variant'))),
     ])));
   }
 }

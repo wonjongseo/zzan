@@ -308,7 +308,7 @@ class _SessionScreenState extends State<SessionScreen> {
     sessionId=saved?.id??DateTime.now().microsecondsSinceEpoch.toString();
     bracket = saved==null?([...widget.players]..shuffle()):[...saved.bracket];
     if(saved!=null){round=saved.round;ledger.restore(saved.scores,saved.streaks,round);}
-    persist();
+    WidgetsBinding.instance.addPostFrameCallback((_){if(mounted)persist();});
   }
 
   List<Player> get participants => widget.mode == PlayMode.tournament
@@ -328,7 +328,7 @@ class _SessionScreenState extends State<SessionScreen> {
       () => GameScreen(game: game, players: participating),
     );
     if (!mounted) return;
-    if (result == null) {
+    if (result == null || (result.skipped && result.note == tx('중단', '中断', 'Interrupted'))) {
       setState(() => busy = false);
       return;
     }
@@ -353,7 +353,7 @@ class _SessionScreenState extends State<SessionScreen> {
     if(!result.skipped)settings.played(gameId);
     if (done && !recorded) {
       recorded = true;
-      Get.find<AppSettings>().record(
+      await Get.find<AppSettings>().record(
         widget.players,
         ledger.scores,
         round,
@@ -384,7 +384,7 @@ class _SessionScreenState extends State<SessionScreen> {
         (a, b) =>
             (ledger.scores[b.id] ?? 0).compareTo(ledger.scores[a.id] ?? 0),
       );
-    return Scaffold(
+    return PopScope(canPop:!busy,child:Scaffold(
       appBar: AppBar(title: Text(modeName(widget.mode))),
       body: SafeArea(
         child: ListView(
@@ -507,7 +507,7 @@ class _SessionScreenState extends State<SessionScreen> {
                 child: Text(tx('홈으로', 'ホームへ', 'Back to home')),
               ),
               OutlinedButton(
-                onPressed: () => Get.off(
+                onPressed: busy?null:() => Get.off(
                   () => SessionScreen(
                     mode: widget.mode,
                     players: widget.players,
@@ -524,6 +524,6 @@ class _SessionScreenState extends State<SessionScreen> {
           ],
         ),
       ),
-    );
+    ));
   }
 }

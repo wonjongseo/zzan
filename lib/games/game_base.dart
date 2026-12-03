@@ -43,6 +43,7 @@ abstract class GameState<T extends StatefulWidget> extends State<T>
   }
 
   void later(Duration duration, VoidCallback action) {
+    timers.removeWhere((t)=>!t.isActive);
     timers.add(
       Timer(duration, () {
         if (mounted && !ended && !paused) action();
@@ -51,6 +52,7 @@ abstract class GameState<T extends StatefulWidget> extends State<T>
   }
 
   void clock(int secs, VoidCallback onEnd, {VoidCallback? onTick}) {
+    timers.removeWhere((t)=>!t.isActive);
     seconds = ctx.challenge && ctx.game.id == 1 && secs == 5 ? 3 : secs;
     timers.add(
       Timer.periodic(const Duration(seconds: 1), (t) {
@@ -152,7 +154,7 @@ abstract class GameState<T extends StatefulWidget> extends State<T>
         )
       : body;
   Widget layout(List<Widget> children) => guard(
-    SingleChildScrollView(
+    Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:800),child:SingleChildScrollView(
       padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -160,7 +162,7 @@ abstract class GameState<T extends StatefulWidget> extends State<T>
           ...children.expand((w) => [w, const SizedBox(height: 14)]),
         ],
       ),
-    ),
+    ))),
   );
 
   /// Gesture games use an expanded board, never a competing scroll view.
@@ -171,15 +173,15 @@ abstract class GameState<T extends StatefulWidget> extends State<T>
   }) => guard(
     Padding(
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          header,
-          const SizedBox(height: 10),
-          Expanded(child: board),
-          if (footer != null) ...[const SizedBox(height: 10), footer],
-        ],
-      ),
+      child: LayoutBuilder(builder:(context,bounds){
+        if(bounds.maxWidth>bounds.maxHeight*1.35&&bounds.maxWidth>=560){
+          return Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            SizedBox(width:(bounds.maxWidth*.32).clamp(160.0,300.0).toDouble(),child:SingleChildScrollView(child:Column(children:[header,if(footer!=null)...[const SizedBox(height:10),footer]]))),
+            const SizedBox(width:12),Expanded(child:RepaintBoundary(child:board)),
+          ]);
+        }
+        return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[header,const SizedBox(height:10),Expanded(child:RepaintBoundary(child:board)),if(footer!=null)...[const SizedBox(height:10),footer]]);
+      }),
     ),
   );
   Widget gestureHint(String text) => Text(
