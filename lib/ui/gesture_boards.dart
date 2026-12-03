@@ -453,8 +453,11 @@ class _PourCupState extends State<PourCup> {
                   end: (widget.water + ml).clamp(0.0, 100.0).toDouble(),
                 ),
                 duration: Duration(milliseconds: widget.reduced ? 0 : 130),
-                builder: (_, level, __) =>
-                    CustomPaint(painter: _CupPainter(level, pointer != null, widget.sunk)),
+                builder: (_, level, __) => TweenAnimationBuilder<double>(
+                  tween:Tween(end:widget.sunk?1.0:0.0),
+                  duration:Duration(milliseconds:widget.reduced?0:450),
+                  builder:(_,sink,__)=>CustomPaint(painter:_CupPainter(level,pointer!=null,widget.sunk,sink)),
+                ),
               ),
               Positioned(
                 left: 12,
@@ -479,101 +482,37 @@ class _PourCupState extends State<PourCup> {
 }
 
 class _CupPainter extends CustomPainter {
-  _CupPainter(this.level, this.pouring, this.sunk);
-  final double level;
-  final bool pouring, sunk;
+  _CupPainter(this.level,this.pouring,this.sunk,this.sinkProgress);
+  final double level,sinkProgress;
+  final bool pouring,sunk;
   @override
-  void paint(Canvas c, Size s) {
-    final top = s.height * .25, bottom = s.height * .89;
-    final w = math.min(s.width * .56, 205.0), cx = s.width / 2;
-    final left = cx - w / 2, right = cx + w / 2;
-    final cup = Path()
-      ..moveTo(left, top)
-      ..lineTo(left + w * .11, bottom - 13)
-      ..quadraticBezierTo(left + w * .14, bottom, left + w * .23, bottom)
-      ..lineTo(right - w * .23, bottom)
-      ..quadraticBezierTo(right - w * .14, bottom, right - w * .11, bottom - 13)
-      ..lineTo(right, top);
-    c.save();
-    c.clipPath(Path.from(cup)..close());
-    c.drawRect(
-      Rect.fromLTRB(left, top, right, bottom),
-      Paint()..color = Colors.white.withValues(alpha: .055),
-    );
-    final surface = bottom - (bottom - top) * level / 100;
-    final liquid = Rect.fromLTRB(left, surface, right, math.max(bottom,surface+1));
-    final wave= (pouring || sunk) ? math.sin(level*.65)*7 : 0.0;
-    final waterPath=Path()..moveTo(left,surface)
-      ..quadraticBezierTo(cx-w*.25,surface+wave,cx,surface)
-      ..quadraticBezierTo(cx+w*.25,surface-wave,right,surface)
-      ..lineTo(right,bottom)..lineTo(left,bottom)..close();
-    c.drawPath(
-      waterPath,
-      Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xff72dfef), Color(0xff277bbd)],
-        ).createShader(liquid),
-    );
-    if (level > 0)
-      c.drawOval(
-        Rect.fromCenter(center: Offset(cx, surface), width: w, height: 13),
-        Paint()..color = const Color(0xffaaf4ff),
-      );
+  void paint(Canvas c,Size s){
+    if(s.width<=0||s.height<=0)return;
+    final cx=s.width/2, cy=s.height*.56;
+    final bw=math.min(s.width*.88,340.0),bh=s.height*.56;
+    final bowl=RRect.fromRectAndRadius(Rect.fromCenter(center:Offset(cx,cy),width:bw,height:bh),Radius.circular(bh*.20));
+    final surface=cy-bh*.12;
+    final liquid=Paint()..shader=const LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0xff316d98),Color(0xff173b60)]).createShader(bowl.outerRect);
+    c.save();c.clipRRect(bowl);
+    c.drawRect(Rect.fromLTRB(cx-bw/2,surface,cx+bw/2,cy+bh/2),liquid);
     c.restore();
-    c.drawPath(
-      cup,
-      Paint()
-        ..color = Colors.white70
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3
-        ..strokeCap = StrokeCap.round,
-    );
-    c.drawOval(
-      Rect.fromCenter(center: Offset(cx, top), width: w, height: 18),
-      Paint()
-        ..color = Colors.white54
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2,
-    );
-    if (sunk) {
-      for (var i=0;i<12;i++) {
-        final a=i*math.pi/6;
-        final p=Offset(cx+math.cos(a)*(w*.34+level*.10),surface-22+math.sin(a)*24);
-        c.drawOval(Rect.fromCenter(center:p,width:5+i%3*2,height:9),Paint()..color=const Color(0xff72dfef));
-      }
-    }
-    if (pouring) {
-      c.drawLine(
-        Offset(cx, top * .44),
-        Offset(cx, surface),
-        Paint()
-          ..color = const Color(0xff72dfef)
-          ..strokeWidth = 7
-          ..strokeCap = StrokeCap.round,
-      );
-      c.drawCircle(
-        Offset(cx, surface),
-        10,
-        Paint()..color = Colors.white.withValues(alpha: .6),
-      );
-    }
-    for (int i = 1; i < 5; i++) {
-      final yy = bottom - (bottom - top) * i / 5;
-      c.drawLine(
-        Offset(right + 5, yy),
-        Offset(right + 17, yy),
-        Paint()
-          ..color = Colors.white38
-          ..strokeWidth = 1.4,
-      );
-    }
+    final w=bw*.34,h=bh*.66;
+    final shift=(level/100)*h*.30+sinkProgress*h*.65;
+    final top=surface-h*.68+shift,bottom=top+h;
+    final cup=Path()..moveTo(cx-w/2,top)..lineTo(cx-w*.36,bottom)..quadraticBezierTo(cx,bottom+5,cx+w*.36,bottom)..lineTo(cx+w/2,top)..close();
+    c.save();c.clipRRect(RRect.fromRectAndRadius(Rect.fromLTRB(cx-bw/2,0,cx+bw/2,cy+bh/2),Radius.circular(bh*.12)));
+    c.drawPath(cup,Paint()..color=const Color(0xffd7f5ff).withValues(alpha:.20));
+    final inside=bottom-h*(level/100).clamp(0.0,1.0).toDouble();
+    c.save();c.clipPath(cup);c.drawRect(Rect.fromLTRB(cx-w/2,inside,cx+w/2,bottom),Paint()..color=const Color(0xff76dcf4));c.restore();
+    c.drawPath(cup,Paint()..color=Colors.white70..style=PaintingStyle.stroke..strokeWidth=2.5);
+    c.drawOval(Rect.fromCenter(center:Offset(cx,top),width:w,height:math.max(6.0,h*.09)),Paint()..color=Colors.white70..style=PaintingStyle.stroke..strokeWidth=2);
+    if(sunk){for(var i=0;i<10;i++){final t=i*math.pi/5;final p=Offset(cx+math.cos(t)*w*.6,surface+math.sin(t)*h*.12-sinkProgress*h*.22);c.drawCircle(p,3.0+(i%3),Paint()..color=Colors.cyanAccent.withValues(alpha:.8));}}
+    c.restore();
+    c.drawRRect(bowl,Paint()..color=Colors.white38..style=PaintingStyle.stroke..strokeWidth=3);
+    c.drawLine(Offset(cx-bw*.43,surface),Offset(cx+bw*.43,surface),Paint()..color=Colors.cyanAccent.withValues(alpha:.55)..strokeWidth=2);
+    if(pouring&&!sunk){c.drawLine(Offset(cx,math.max(10.0,top-h*.40)),Offset(cx,inside),Paint()..color=Colors.cyanAccent..strokeWidth=5..strokeCap=StrokeCap.round);}
   }
-
-  @override
-  bool shouldRepaint(covariant _CupPainter old) =>
-      old.level != level || old.pouring != pouring || old.sunk != sunk;
+  @override bool shouldRepaint(covariant _CupPainter old)=>old.level!=level||old.pouring!=pouring||old.sunk!=sunk||old.sinkProgress!=sinkProgress;
 }
 
 /// Stylized original fourteen-sided die with changing face value.

@@ -30,6 +30,7 @@ class _FaceGuideScreenState extends State<FaceGuideScreen> with WidgetsBindingOb
   bool get playing=>timer?.isActive??false;
   void toggle(){
     if(playing){stop();return;}
+    if(MediaQuery.disableAnimationsOf(context)||(fx?.settings.reduced.value??false)){setState(()=>frame=(frame+1)%faceGuides[widget.game.id]!.frames.length);speak();return;}
     setState((){frame=0;speak();timer=Timer.periodic(Duration(milliseconds:(120000/bpm).round()),(_){
       if(!mounted)return;
       final n=faceGuides[widget.game.id]!.frames.length;
@@ -51,7 +52,7 @@ class _FaceGuideScreenState extends State<FaceGuideScreen> with WidgetsBindingOb
         SizedBox(height:90,child:Center(child:AnimatedSwitcher(duration:const Duration(milliseconds:250),child:Text(guide.frameAt(widget.game.id,frame),key:ValueKey(frame),textAlign:TextAlign.center,style:const TextStyle(fontSize:26,fontWeight:FontWeight.bold))))),
         Row(mainAxisAlignment:MainAxisAlignment.center,children:[
           IconButton(tooltip:tx('이전','前へ','Previous'),onPressed:frame==0?null:(){stop();setState(()=>frame--);speak();},icon:const Icon(Icons.skip_previous)),
-          FilledButton.icon(onPressed:toggle,icon:Icon(playing?Icons.pause:Icons.play_arrow),label:Text(playing?tx('정지','停止','Pause'):tx('시범 재생','見本再生','Play example'))),
+          FilledButton.icon(onPressed:toggle,icon:Icon(playing?Icons.pause:Icons.play_arrow),label:Text(playing?tx('정지','停止','Pause'):(MediaQuery.disableAnimationsOf(context)||(fx?.settings.reduced.value??false))?tx('다음 장면','次の場面','Next scene'):tx('시범 재생','見本再生','Play example'))),
           IconButton(tooltip:tx('다음','次へ','Next'),onPressed:frame+1>=guide.frames.length?null:(){stop();setState(()=>frame++);speak();},icon:const Icon(Icons.skip_next)),
         ]),
         Text('${frame+1} / ${guide.frames.length}'),

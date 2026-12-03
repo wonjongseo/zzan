@@ -29,9 +29,10 @@ class _PartyToolsScreenState extends State<PartyToolsScreen> with WidgetsBinding
   void startCountdown(){
     countdown?.cancel();
     setState(()=>remaining=seconds);
+    final duration=seconds;
     countdown=Timer.periodic(const Duration(seconds:1),(t){
       if(!mounted){t.cancel();return;}
-      setState(()=>remaining--);
+      setState(()=>remaining=(duration-t.tick).clamp(0,duration).toInt());
       if(remaining<=0){t.cancel();fx.emit(FeedbackKind.finish);}
     });
   }

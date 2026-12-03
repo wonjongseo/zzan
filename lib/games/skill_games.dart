@@ -205,7 +205,7 @@ class _SkillGameState extends GameState<SkillGame> {
                 drift = (drift + (rng.nextDouble() - .5) * (ctx.challenge ? .23 : .14)).clamp(
                   -.19,
                   .19,
-                );
+                ).toDouble();
                 // Sustained unstable motion, not a slider whose center always wins.
                 ball = (ball + drift + (rng.nextDouble() - .5) * (ctx.challenge ? .08 : .045)).clamp(
                   -1,
@@ -222,7 +222,7 @@ class _SkillGameState extends GameState<SkillGame> {
               accelerometerEventStream().listen(
                 (e) {
                   if (active && !paused) {
-                    refresh(() => ball = (e.x / 7).clamp(-1, 1));
+                    refresh(() => ball = (e.x / 7).clamp(-1, 1).toDouble());
                   }
                 },
                 onError: (_) {
@@ -308,7 +308,7 @@ class _SkillGameState extends GameState<SkillGame> {
     board: FlickSurface(
       key: const ValueKey('shake-flick-arena'),
       enabled: !tilt,
-      onDrag: (f) => refresh(() => shakeOffset = (f.dx * 150).clamp(-75, 75)),
+      onDrag: (f) => refresh(() => shakeOffset = (f.dx * 150).clamp(-75, 75).toDouble()),
       onCancel: () => refresh(() => shakeOffset = 0),
       onFlick: (f) {
         refresh(() {
@@ -395,7 +395,7 @@ class _SkillGameState extends GameState<SkillGame> {
                 final previous = ball;
                 refresh(() {
                   ball = (ball + d.delta.dx / max(1.0, box.maxWidth) * 2.5)
-                      .clamp(-1.0, 1.0);
+                      .clamp(-1.0, 1.0).toDouble();
                   drift *= .65;
                 });
                 if (previous.abs() >= .24 && ball.abs() < .24) {
