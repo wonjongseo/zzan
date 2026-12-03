@@ -39,6 +39,7 @@ class _RandomGameState extends GameState<RandomGame>
   Offset? chosenFinger;
   void scheduleFingerDraw() {
     drawTimer?.cancel();
+    timers.removeWhere((t)=>!t.isActive);
     if (fingers.length < 2 || chosenFinger != null) return;
     drawTimer = Timer(const Duration(milliseconds: 1200), () {
       if (!mounted || ended || paused || fingers.length < 2) return;
@@ -109,6 +110,11 @@ class _RandomGameState extends GameState<RandomGame>
     }
   }
 
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state){
+    super.didChangeAppLifecycleState(state);
+    if(state!=AppLifecycleState.resumed&&wheel.isAnimating)wheel.stop();
+  }
   @override
   void dispose() {
     ended = true;
@@ -182,7 +188,7 @@ class _RandomGameState extends GameState<RandomGame>
     wheel.reset();
     var nextBounce = 0;
     void listen() {
-      final progress = Curves.easeOutCubic.transform(wheel.value);
+      final progress = wheel.value; // friction already lives in the sampled trajectory
       while (nextBounce < result.bounces.length && progress >= result.bounces[nextBounce]) {
         if (!paused && !ended) feedback.emit(FeedbackKind.impact, cue: 'land', gain: .65);
         nextBounce++;

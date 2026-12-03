@@ -31,7 +31,8 @@ class FlickSurface extends StatefulWidget {
 
 class _FlickSurfaceState extends State<FlickSurface> {
   Offset? origin, last;
-  Size size = Size.zero;
+  Size size = Size.zero, gestureSize=Size.zero;
+  bool cancelChangedSize(){if(origin==null||size==gestureSize)return false;origin=last=null;widget.onCancel?.call();return true;}
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (_, box) {
@@ -44,6 +45,7 @@ class _FlickSurfaceState extends State<FlickSurface> {
                   d.localPosition.dx / math.max(1, size.width),
                   d.localPosition.dy / math.max(1, size.height),
                 );
+                gestureSize=size;
                 origin = widget.acceptStart?.call(norm) == false
                     ? null
                     : d.localPosition;
@@ -52,14 +54,14 @@ class _FlickSurfaceState extends State<FlickSurface> {
             : null,
         onPanUpdate: widget.enabled
             ? (d) {
-                if (origin == null) return;
+                if (cancelChangedSize() || origin == null) return;
                 last = d.localPosition;
                 widget.onDrag?.call(_input(Offset.zero));
               }
             : null,
         onPanEnd: widget.enabled
             ? (d) {
-                if (origin == null) return;
+                if (cancelChangedSize() || origin == null) return;
                 final input = _input(d.velocity.pixelsPerSecond);
                 origin = last = null;
                 if (input.meaningful) {
@@ -394,7 +396,7 @@ class _PourCupState extends State<PourCup> {
         t.cancel();
         return;
       }
-      elapsed += 120;
+      elapsed = t.tick * 120;
       final next = pourAmount(elapsed);
       if (next != ml) {
         setState(() => ml = next);
@@ -418,7 +420,7 @@ class _PourCupState extends State<PourCup> {
   @override
   void didUpdateWidget(covariant PourCup old) {
     super.didUpdateWidget(old);
-    if (!widget.enabled && pointer != null) {
+    if ((!widget.enabled || old.water!=widget.water) && pointer != null) {
       timer?.cancel();
       pointer = null;
       ml = 0;

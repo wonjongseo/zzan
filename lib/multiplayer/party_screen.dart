@@ -30,6 +30,7 @@ String linkTitle(LinkMode m)=>switch(m){
 };
 String roomError(String key)=>switch(key){
   'host_disconnected'=>tx('방장과 연결이 끊겼어요. 다시 연결하세요.','ホストとの接続が切れました。再接続してください。','Host disconnected. Reconnect to continue.'),
+  'seat_in_use'=>tx('이미 연결된 참가자 자리예요. 기존 연결이 종료된 후 다시 시도하세요.','すでに接続中の参加者です。以前の接続が終了してから再試行してください。','That seat is still connected. Retry after the previous connection closes.'),
   'room_full_or_started'=>tx('방이 가득 찼거나 게임이 시작됐어요.','満員かゲーム開始済みです。','Room full or game already started.'),
   'nearby_unavailable'=>tx('주변 연결을 사용할 수 없어요. 권한을 확인하거나 Wi-Fi로 연결하세요.','近くの接続を使えません。権限を確認するかWi-Fiを使用してください。','Nearby unavailable. Check permissions or use Wi-Fi.'),
   'permission_denied'=>tx('연결 권한이 필요해요. 기기 설정에서 권한을 허용해 주세요.','接続の権限が必要です。端末の設定で許可してください。','Connection permission is required. Allow it in device settings.'),
@@ -346,7 +347,7 @@ class _RemoteRoundPaneState extends State<RemoteRoundPane>{
     final board=v['board'] is Map?Map<String,dynamic>.from(v['board'] as Map):null;
     final who=widget.room.players.where((p)=>p.id==v['active']).firstOrNull;
     return ListView(padding:const EdgeInsets.fromLTRB(18,8,18,20),children:[
-      if(who!=null&&[1,2,4,7,22,23,26,30,43,44,45,48,49,50].contains(game.id))Row(mainAxisAlignment:MainAxisAlignment.center,children:[PlayerAvatar(player:who,size:35),const SizedBox(width:8),Text(who.name,style:const TextStyle(fontWeight:FontWeight.bold))]),
+      if(who!=null&&[1,2,4,7,22,23,26,30,43,44,45,48,49,50].contains(game.id))Row(mainAxisAlignment:MainAxisAlignment.center,children:[PlayerAvatar(player:who,size:35),const SizedBox(width:8),Flexible(child:Text(who.name,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.bold)))]),
       if(board==null&&input?['kind']!='draw')PartyArt(id:game.id,height:115),
       if(v['remaining'] is int&&(v['remaining'] as int)>0)
         Text('${((v['remaining'] as int)/1000).ceil()} s',textAlign:TextAlign.center,style:const TextStyle(fontWeight:FontWeight.bold,color:Color(0xffd6ff54),fontSize:20)),
@@ -385,11 +386,11 @@ class _RemoteRoundPaneState extends State<RemoteRoundPane>{
       SizedBox(height:190,child:LayoutBuilder(builder:(_,constraints)=>GestureDetector(
         onPanStart:(e)=>addPoint(e.localPosition,constraints.biggest),
         onPanUpdate:(e)=>addPoint(e.localPosition,constraints.biggest),
-        onPanEnd:(_)=>setState((){if(points.length<150)points.add(null);}),
+        onPanEnd:(_)=>setState((){if(points.length<150)points=[...points,null];}),
         child:CustomPaint(painter:PartyDrawingPainter(points),size:Size.infinite),
       ))),
       Row(children:[Expanded(child:OutlinedButton(onPressed:()=>setState(()=>points=[]),child:Text(tx('지우기','消去','Clear')))),
-        const SizedBox(width:8),Expanded(child:FilledButton(onPressed:points.length>=2?()=>send('drawRelay',points):null,child:Text(local(submitLabel))))]),
+        const SizedBox(width:8),Expanded(child:FilledButton(onPressed:points.whereType<List<double>>().length>=2?()=>send('drawRelay',points):null,child:Text(local(submitLabel))))]),
     ]);
     return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       TextField(controller:field,maxLength:type=='multiline'?480:160,maxLines:type=='multiline'?4:1,keyboardType:type=='number'?TextInputType.number:TextInputType.text,
@@ -413,11 +414,12 @@ class PartyDrawingPainter extends CustomPainter{
     for(final p in points){
       if(p==null){previous=null;continue;}
       if(p is! List||p.length!=2)continue;
+      if(p[0] is! num||p[1] is! num||!(p[0] as num).isFinite||!(p[1] as num).isFinite){previous=null;continue;}
       final o=Offset((p[0] as num).toDouble()*s.width,(p[1] as num).toDouble()*s.height);
       if(previous!=null)c.drawLine(previous,o,ink);else c.drawCircle(o,2,ink);
       previous=o;
     }
   }
   @override
-  bool shouldRepaint(covariant PartyDrawingPainter old)=>true;
+  bool shouldRepaint(covariant PartyDrawingPainter old)=>!identical(old.points,points);
 }

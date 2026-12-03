@@ -14,7 +14,8 @@ class FlickInput {
   final double x, y, dx, dy, vx, vy;
   double get distance => math.sqrt(dx * dx + dy * dy);
   double get speed => math.sqrt(vx * vx + vy * vy);
-  bool get meaningful => distance >= .04 && (speed >= .3 || distance >= .12);
+  bool get finite => [x,y,dx,dy,vx,vy].every((v)=>v.isFinite);
+  bool get meaningful => finite && distance >= .04 && (speed >= .3 || distance >= .12);
   bool get upward => meaningful && dy < -.04 && dy.abs() > dx.abs() * .65;
   bool get horizontal => meaningful && dx.abs() >= .075 && dx.abs() >= dy.abs();
   int get direction => (dx == 0 ? vx : dx) < 0 ? -1 : 1;
@@ -54,7 +55,7 @@ class CapShot {
     final power = (.08 + velocity * .17 + distance * .55)
         .clamp(.08, 1.10)
         .toDouble();
-    final side = (input.dx * .48 + input.vx.clamp(-3.0, 3.0) * .055) * power;
+    final side = (input.dx.clamp(-1.0,1.0) * .48 + input.vx.clamp(-3.0, 3.0) * .055) * power;
     // The disc slows naturally inside the animation. Reflect remaining
     // movement at the rails; challenge mode adds one cushioned bumper.
     var x = startX, y = startY;
@@ -88,7 +89,7 @@ class CapShot {
         dy=-dy*.55;
         bounced = true;
       }
-      x=nx; y=ny;
+      x=nx.clamp(.10,.90).toDouble(); y=ny.clamp(.09,startY).toDouble();
       dx*=friction;dy*=friction;
       path.add((x:x,y:y));
       if (bounced) bounces.add((i+1)/steps);

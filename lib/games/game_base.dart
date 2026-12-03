@@ -80,7 +80,7 @@ abstract class GameState<T extends StatefulWidget> extends State<T>
   }
 
   void refresh(VoidCallback action) {
-    if (mounted && !ended) setState(action);
+    if (mounted && !ended && !paused) setState(action);
   }
 
   void clearTimers() {
@@ -97,6 +97,7 @@ abstract class GameState<T extends StatefulWidget> extends State<T>
     for (final s in subscriptions) {
       unawaited(s.cancel());
     }
+    subscriptions.clear();
     ctx.onFinish(result);
   }
 
@@ -133,7 +134,7 @@ abstract class GameState<T extends StatefulWidget> extends State<T>
 
   Widget guard(Widget body) => paused
       ? Center(
-          child: Column(
+          child: SingleChildScrollView(padding:const EdgeInsets.all(12),child:Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               const Icon(Icons.pause_circle_outline, size: 72),
@@ -151,7 +152,7 @@ abstract class GameState<T extends StatefulWidget> extends State<T>
                 ),
               ),
             ],
-          ),
+          )),
         )
       : body;
   Widget layout(List<Widget> children) => guard(
@@ -242,6 +243,7 @@ abstract class GameState<T extends StatefulWidget> extends State<T>
       onPressed: onTap == null
           ? null
           : () {
+              if(ended||paused)return;
               tap();
               onTap();
             },
@@ -264,6 +266,7 @@ abstract class GameState<T extends StatefulWidget> extends State<T>
         ActionChip(
           backgroundColor: Color(p.color).withValues(alpha: .23),
           onPressed: () {
+            if(ended||paused)return;
             tap();
             f(p);
           },

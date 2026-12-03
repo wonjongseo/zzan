@@ -156,9 +156,9 @@ const games = <GameDef>[
     '색깔 함정',
     '色トラップ',
     'Color Trap',
-    '글자의 뜻이 아닌 실제 글자 색을 선택.',
-    '文字の意味ではなく文字色を選ぶ。',
-    'Choose the ink color, not the word.',
+    '글자의 뜻이 아닌 실제 글자 색을 선택. 도형 모드도 지원.',
+    '文字の意味ではなく文字色を選ぶ。図形モードも対応。',
+    'Choose the ink color, not the word; shape mode available.',
   ),
   GameDef(
     15,

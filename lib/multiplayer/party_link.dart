@@ -141,20 +141,24 @@ class LanPartyLink extends PartyLink {
   void _attach(String id, Socket socket) {
     socket.setOption(SocketOption.tcpNoDelay, true);
     final peer = _LanPeer(socket);
-    _sockets[id] = peer;
+    final previous=_sockets[id];_sockets[id] = peer;
+    previous?.socket.destroy();
     // Serialize decrypt/dispatch: async decryption must not reorder packets.
     socket.listen((data) {
+      if(closed||_sockets[id]!=peer)return;
       peer.buffer.addAll(data);
       while (peer.buffer.length >= 4) {
         final header = ByteData.sublistView(Uint8List.fromList(peer.buffer.take(4).toList()));
         final length = header.getUint32(0);
-        if (length < 29 || length > maxPacket) { unawaited(disconnect(id)); return; }
+        if (length < 29 || length > maxPacket) { _lost(id,expected:peer); return; }
         if (peer.buffer.length < length+4) break;
         final frame = Uint8List.fromList(peer.buffer.sublist(4, length+4));
         peer.buffer.removeRange(0,length+4);
+        if(peer.pendingIncoming>=64){_lost(id,expected:peer);return;}
+        peer.pendingIncoming++;
         peer.incoming = peer.incoming.then((_) async {
-          if (closed || _sockets[id] != peer) return;
           try {
+            if (closed || _sockets[id] != peer) return;
             final clear = await cipher.decrypt(SecretBox(
               frame.sublist(12, frame.length-16),
               nonce: frame.sublist(0,12),
@@ -162,11 +166,11 @@ class LanPartyLink extends PartyLink {
             ), secretKey: key!);
             final decoded = jsonDecode(utf8.decode(clear));
             if (decoded is! Map<String,dynamic>) throw const FormatException('packet');
-            events.add(LinkEvent('packet',id,decoded));
-          } catch (_) { await disconnect(id); }
+            if(!closed&&_sockets[id]==peer)events.add(LinkEvent('packet',id,decoded));
+          } catch (_) { _lost(id,expected:peer); } finally{peer.pendingIncoming--;}
         });
       }
-    }, onDone: () => _lost(id), onError: (_) => _lost(id), cancelOnError: true);
+    }, onDone: () => _lost(id,expected:peer), onError: (_) => _lost(id,expected:peer), cancelOnError: true);
     events.add(LinkEvent('connected', id));
   }
 
@@ -174,22 +178,27 @@ class LanPartyLink extends PartyLink {
   Future<void> send(String peer, Map<String, dynamic> packet) async {
     final p = _sockets[peer];
     if (p == null || closed) return;
+    final encoded=utf8.encode(jsonEncode(packet));
+    if(encoded.length+28>maxPacket||p.pendingOutgoing>=64){_lost(peer,expected:p);return;}
+    p.pendingOutgoing++;
     p.outgoing = p.outgoing.then((_) async {
-      if (_sockets[peer] != p || closed) return;
       try {
-        final box = await cipher.encrypt(utf8.encode(jsonEncode(packet)), secretKey: key!);
+        if (_sockets[peer] != p || closed) return;
+        final box = await cipher.encrypt(encoded, secretKey: key!);
+        if(_sockets[peer]!=p||closed)return;
         final frame = [...box.nonce, ...box.cipherText, ...box.mac.bytes];
         if (frame.length > maxPacket) throw StateError('packet_too_large');
         final header = ByteData(4)..setUint32(0,frame.length);
         p.socket.add(header.buffer.asUint8List());
         p.socket.add(frame);
-        await p.socket.flush();
-      } catch (_) { await disconnect(peer); }
+        await p.socket.flush().timeout(const Duration(seconds:5));
+      } catch (_) { _lost(peer,expected:p); } finally{p.pendingOutgoing--;}
     });
     await p.outgoing;
   }
 
-  void _lost(String id) {
+  void _lost(String id,{_LanPeer? expected}) {
+    if(expected!=null&&_sockets[id]!=expected)return;
     final p = _sockets.remove(id);
     if (p != null) {
       p.socket.destroy();
@@ -215,6 +224,7 @@ class _LanPeer {
   _LanPeer(this.socket);
   final Socket socket;
   final List<int> buffer = [];
+  int pendingIncoming=0,pendingOutgoing=0;
   Future<void> incoming = Future.value(), outgoing = Future.value();
 }
 

@@ -41,8 +41,8 @@ jobs:
       - run: flutter build appbundle --release --dart-define=ADMOB_TEST_MODE=true
         if: success()
   ios:
-    runs-on: macos-latest
-    timeout-minutes: 35
+    runs-on: macos-26
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
@@ -61,14 +61,32 @@ jobs:
       # A stale AdMob 6.x lock cannot satisfy the upgraded 9.x pod.
       - run: flutter build ios --config-only --no-codesign
       - name: Resolve native pods
+        id: resolve_pods
         working-directory: ios
         run: pod install --repo-update
       - uses: actions/upload-artifact@v4
         with:
           name: ios-pod-lock
           path: ios/Podfile.lock
-      - run: flutter build ios --simulator --debug --dart-define=ADMOB_TEST_MODE=true --verbose
-      - run: flutter build ios --release --no-codesign --dart-define=ADMOB_TEST_MODE=true
+      # Device build is independent of the simulator runtime; run it even if simulator setup fails later.
+      - name: Build unsigned iOS release
+        if: steps.resolve_pods.outcome == 'success'
+        run: flutter build ios --release --no-codesign --dart-define=ADMOB_TEST_MODE=true
+      - name: Ensure iOS simulator runtime
+        id: sim_runtime
+        if: steps.resolve_pods.outcome == 'success'
+        run: |
+          xcrun simctl list runtimes
+          xcodebuild -workspace ios/Runner.xcworkspace -scheme Runner -showdestinations > /tmp/zzan-destinations.txt 2>&1 || true
+          cat /tmp/zzan-destinations.txt
+          if ! grep -q 'platform:iOS Simulator' /tmp/zzan-destinations.txt; then
+            xcodebuild -downloadPlatform iOS
+          fi
+          xcrun simctl list runtimes
+          xcodebuild -workspace ios/Runner.xcworkspace -scheme Runner -showdestinations
+      - name: Build iOS simulator debug
+        if: steps.sim_runtime.outcome == 'success'
+        run: flutter build ios --simulator --debug --dart-define=ADMOB_TEST_MODE=true --verbose
       - name: Diagnose Xcode project settings on failure
         if: failure()
         run: |
