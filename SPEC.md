@@ -373,3 +373,7 @@ Preserve the original lime and lavender ZZ marks and dark inner background. Remo
 - 비소모성 광고 제거 상품 ID `zzan_remove_ads`. `ZZAN_IAP_ENABLED=true`와 Android 공개 라이선스 키 설정이 준비된 빌드에서만 활성화; 스토어 상품이 조회된 경우만 구매 가능. iOS StoreKit2 검증된 현재 권한, Android 서명·상품·패키지·상태 확인 후 제공/거래 완료. 스토어 조회 실패 시 이전 검증 결과 유지. 환불/복원/다중 기기는 실제 스토어 테스트가 출시 조건. 서버 기반 위변조 방어 및 실시간 환불 알림은 없으며 로컬 캐시의 한계가 있다. Android 최소 지원 API 24로 변경(결제 SDK 요구). 광고 기본 정책과 AdMob ID 유지.
 - `docs/site/` 개인정보·지원 페이지 및 app-ads.txt 게시용 원본과 `docs/STORE_LISTING.md` 3개 언어 스토어 문구 제공. 운영자 검수·공개 URL·스토어 등록·서명·AdMob 검증은 계정 권한 및 실제 정보 확인 후 수행. EOS 재도입 없음.
 - CI: Flutter 3.50.1 고정, info 린트는 보고하되 실패 처리하지 않으며 경고/오류는 계속 실패 처리. 테스트/빌드 결과를 개별 확인한다. 실제 통과 여부는 Actions의 해당 커밋 결과 기준.
+
+
+### Native build compatibility (2026-12-03)
+- CI at `976419df` passed all 98 automated tests and Dart analysis; Android failed inside google_mobile_ads 6.0.0 (`configurations.all` on Gradle 9.5), and iOS could not obtain Xcode build settings (older AdMob plugin also lacked SPM support). Pin google_mobile_ads 9.2.0, which includes the Gradle 9 fix from 7.0.0 and SPM/UIScene support from 8.0.0. Keep ad unit IDs and existing ad policy. Set CocoaPods target explicitly to the existing iOS 15 deployment target; enable detailed iOS CI diagnostics. The iOS root cause is not yet established; successful native builds are still required. Regenerate dependency locks using the actual resolver before release, not fabricated lock entries.

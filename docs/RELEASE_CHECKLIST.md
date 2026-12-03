@@ -60,3 +60,5 @@ ZZAN — 한 대의 스마트폰으로 친구들과 함께 즐기는 50가지 �
 - [ ] 광고 제거 상품 등록, 가격 조회, 검증된 구매·취소·대기·복원·환불·오프라인, 광고 차단 및 앱 재설치
 - [ ] Android API 24 이상 및 QR 모델 포함 전후 APK/AAB 다운로드·설치 용량 비교
 - [ ] [공개 사이트](SITE_PUBLISH.md)·[스토어 문구](STORE_LISTING.md) 운영자 검수 후 게시, 실제 등록 URL/AdMob 인증
+
+- [ ] Re-run both native builds with google_mobile_ads 9.2.0 (Gradle 9 and iOS Swift Package Manager support); check actual ads and consent, no AdMob ID changes. Refresh generated dependency locks with flutter pub get / CocoaPods as applicable before release.
