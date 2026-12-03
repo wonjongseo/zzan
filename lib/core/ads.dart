@@ -12,14 +12,25 @@ class AdService extends GetxService {
     'ADMOB_TEST_MODE',
     defaultValue: !kReleaseMode,
   );
-  static const liveMode = bool.fromEnvironment('ADMOB_LIVE_MODE');
-  static const androidBanner = String.fromEnvironment('ADMOB_ANDROID_BANNER');
-  static const iosBanner = String.fromEnvironment('ADMOB_IOS_BANNER');
+  static const liveMode = bool.fromEnvironment(
+    'ADMOB_LIVE_MODE',
+    defaultValue: kReleaseMode,
+  );
+  static const androidBanner = String.fromEnvironment(
+    'ADMOB_ANDROID_BANNER',
+    defaultValue: 'ca-app-pub-9712392194582442/8892560800',
+  );
+  static const iosBanner = String.fromEnvironment(
+    'ADMOB_IOS_BANNER',
+    defaultValue: 'ca-app-pub-9712392194582442/1679838084',
+  );
   static const androidInterstitial = String.fromEnvironment(
     'ADMOB_ANDROID_INTERSTITIAL',
+    defaultValue: 'ca-app-pub-9712392194582442/6932164768',
   );
   static const iosInterstitial = String.fromEnvironment(
     'ADMOB_IOS_INTERSTITIAL',
+    defaultValue: 'ca-app-pub-9712392194582442/5427511405',
   );
   final available = false.obs;
   InterstitialAd? _interstitial;

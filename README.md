@@ -19,7 +19,7 @@ flutter devices
 flutter run
 ```
 
-지원 기본값은 Android API 23 이상(Flutter 및 각 플러그인의 실제 최솟값 적용), iOS 15 이상, 세로 화면입니다. 패키지/번들 ID `com.zzan.zzan`는 스토어 등록 전에 확인합니다.
+지원 기본값은 Android API 23 이상(Flutter 및 각 플러그인의 실제 최솟값 적용), iOS 15 이상, 세로 화면입니다. 양 플랫폼의 스토어 앱 식별자는 `com.wonjongseo.zzan`입니다. Android Kotlin 소스 namespace는 기존 `com.zzan.zzan`을 유지합니다.
 
 ## Android 빌드 확인 및 다국어
 
@@ -50,18 +50,12 @@ Flutter에서 생성된 워크스페이스를 열고 실제 iPhone을 선택합�
 
 ## 광고
 
-Debug는 AdMob 공식 테스트 광고, Release는 기본 비활성화입니다. Release의 테스트 광고 확인은:
+Debug/Profile은 Google 공식 테스트 광고, Release는 등록된 ZZAN 광고 단위로 UMP 동의 확인 후 광고를 요청합니다. 앱 ID와 광고 단위 ID는 양 플랫폼에 기본값으로 설정되어 있습니다. 별도 빌드 플래그 없이 출시 빌드가 가능합니다.
 
-```sh
-flutter run --release --dart-define=ADMOB_TEST_MODE=true
-```
-
-실제 광고를 연결하려면 각 플랫폼에 등록한 AdMob 앱 ID(물결표 포함)와 배너·전면 단위 ID(슬래시 포함)가 모두 필요합니다.
-
-- Android: 로컬 `~/.gradle/gradle.properties`에 `ZZAN_ADMOB_APP_ID=ca-app-pub-...~...` 설정.
-- iOS: git에서 제외된 `ios/Flutter/AdMob.local.xcconfig`에 `ZZAN_ADMOB_APP_ID = ca-app-pub-...~...` 설정.
-- 빌드 플래그: `ADMOB_TEST_MODE=false`, `ADMOB_LIVE_MODE=true`, `ADMOB_ANDROID_BANNER`, `ADMOB_ANDROID_INTERSTITIAL`, `ADMOB_IOS_BANNER`, `ADMOB_IOS_INTERSTITIAL`을 `--dart-define=KEY=VALUE` 형식으로 지정.
-- 실제 광고로 개발자 클릭 테스트를 하지 않습니다. UMP 동의 메시지 및 개인정보 처리방침, 앱-ads.txt, 정책 적합성 확인 후에만 라이브 배포합니다.
+- 출시 형태에서 테스트 광고 확인: `flutter run --release --dart-define=ADMOB_TEST_MODE=true`
+- 광고 요청 비활성화(Release): `flutter run --release --dart-define=ADMOB_LIVE_MODE=false --dart-define=ADMOB_TEST_MODE=false`
+- 기존 로컬 Gradle 속성 및 AdMob.local.xcconfig가 앱 ID를 덮어쓸 수 있으므로 이전 테스트 ID가 있다면 제거하거나 새 ID와 일치시킵니다.
+- 실제 광고로 개발자 클릭 테스트를 하지 않습니다. UMP 동의 메시지, 개인정보 처리방침, app-ads.txt, 스토어 등록 및 AdMob 앱 준비 상태를 확인한 뒤 배포합니다.
 
 ## 배포
 
