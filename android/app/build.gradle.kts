@@ -65,5 +65,5 @@ flutter {
 }
 
 dependencies {
-    implementation("com.google.android.gms:play-services-nearby:19.5.1")
+    implementation("com.google.android.gms:play-services-nearby:19.3.0")
 }

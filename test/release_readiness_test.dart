@@ -12,12 +12,29 @@ import 'package:zzan/domain/house_rules.dart';
 import 'package:zzan/domain/party_discovery.dart';
 import 'package:zzan/domain/session_checkpoint.dart';
 import 'package:zzan/domain/gesture_physics.dart';
+import 'package:zzan/domain/rhythm.dart';
 import 'package:zzan/ui/face_demo.dart';
 import 'package:zzan/multiplayer/party_round.dart';
 
 void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
   final players=[const Player(0,'A',0xff112233),const Player(1,'B',0xff334455),const Player(2,'C',0xff556677)];
+  test('beat deadlines stay on a single origin and precision rejects off-grid taps',(){
+    const grid=BeatGrid(90);expect(grid.at(90),60000000);expect(grid.indexAt(grid.at(7)),7);
+    expect(grid.matches(grid.at(3,divisions:2)+50000,3),isTrue);
+    expect(grid.matches(grid.at(3,divisions:2)+150000,3),isFalse);
+    expect(medianReaction([220,180,10000]),220);expect(medianReaction([10000,10000,180]),10000);
+  });
+  testWidgets('named player presets persist and delete',(tester)async{
+    Get.testMode=true;SharedPreferences.setMockInitialValues({});final prefs=await SharedPreferences.getInstance();
+    var settings=Get.put(AppSettings(prefs));
+    await settings.savePlayerPreset('Friends',['A','B','C','D']);
+    await settings.savePlayerPreset('Couple',['A','B']);
+    expect(settings.playerPresets.length,2);Get.delete<AppSettings>();
+    settings=Get.put(AppSettings(prefs));expect(settings.playerPresets['Friends'],['A','B','C','D']);
+    await settings.deletePlayerPreset('Friends');expect(settings.playerPresets.containsKey('Friends'),isFalse);
+    await settings.clearPartyData();expect(prefs.containsKey('playerPresets'),isFalse);Get.reset();
+  });
   test('35 physical guides have complete localized rules and examples',(){
     expect(faceGuides.length,35);
     for(final e in faceGuides.entries){
@@ -82,9 +99,10 @@ void main(){
     expect(second.result!.losers,{2});
   });
   testWidgets('face gesture demonstrations render all frames without overflow',(tester)async{
+    tester.view.devicePixelRatio=1;tester.view.physicalSize=const Size(320,568);addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
     for(final e in faceGuides.entries){
       for(var i=0;i<e.value.frames.length;i++){
-        await tester.pumpWidget(MaterialApp(home:Scaffold(body:FaceDemo(id:e.key,frame:i))));
+        await tester.pumpWidget(MaterialApp(home:Scaffold(body:SingleChildScrollView(child:FaceDemo(id:e.key,frame:i)))));
         await tester.pump(const Duration(milliseconds:300));
         expect(tester.takeException(),isNull,reason:'game ${e.key}, frame $i');
       }

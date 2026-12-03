@@ -30,3 +30,7 @@ Run from repo root: `flutter pub get`, `flutter analyze`, `flutter test`, `flutt
 - Quick rules, sharing, persistent house variants, repeat-free suggestions and LAN QR implemented at source level; additional motion sequences and rule corrections. Automated tests/build results must be read from Actions. Physical comprehension and native camera/share tests are separate.
 - Ad removal implemented as opt-in non-consumable; not exposed before store configuration. Native verified entitlement or signed purchase required. Actual store product, Android public key, payment/refund tests and local-cache limitations remain release gates.
 - Static policy/support/app-ads and localized store copy prepared. Public hosting and console configuration not performed. Watch/Wear OS, 100-game expansion and home widgets are not included in v1.5.0.
+
+
+## 기존 P0/P1 요구사항 보완
+See [REQUIREMENT_AUDIT.md](REQUIREMENT_AUDIT.md) for actual changes, scope and remaining gates. Baseline 98 tests passed on Dart 3.10.8, native build errors identified; new CI results pending. No device or native-speaker review claimed.

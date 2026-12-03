@@ -181,7 +181,7 @@ abstract class GameState<T extends StatefulWidget> extends State<T>
             const SizedBox(width:12),Expanded(child:RepaintBoundary(child:board)),
           ]);
         }
-        return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[header,const SizedBox(height:10),Expanded(child:RepaintBoundary(child:board)),if(footer!=null)...[const SizedBox(height:10),footer]]);
+        return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[ConstrainedBox(constraints:BoxConstraints(maxHeight:bounds.maxHeight*.32),child:SingleChildScrollView(child:header)),const SizedBox(height:6),Expanded(child:RepaintBoundary(child:board)),if(footer!=null)...[const SizedBox(height:6),ConstrainedBox(constraints:BoxConstraints(maxHeight:bounds.maxHeight*.23),child:SingleChildScrollView(child:footer))]]);
       }),
     ),
   );
@@ -232,8 +232,8 @@ abstract class GameState<T extends StatefulWidget> extends State<T>
       )),
     ],
   );
-  Widget action(String title, VoidCallback? onTap, {Color? color}) => SizedBox(
-    height: 58,
+  Widget action(String title, VoidCallback? onTap, {Color? color}) => ConstrainedBox(
+    constraints: const BoxConstraints(minHeight:58),
     child: FilledButton(
       style: FilledButton.styleFrom(
         backgroundColor: color ?? gameAccent(ctx.game.id),

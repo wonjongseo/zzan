@@ -123,9 +123,9 @@ const games = <GameDef>[
     '반응속도',
     '反応速度',
     'Reaction',
-    '초록색 신호가 나오면 터치. 빠른 반응이 승리.',
-    '緑になったらタップ。速い人が勝ち。',
-    'Tap when the signal turns green. Fastest wins.',
+    '초록색 신호에 터치. 3회 중앙값이 가장 짧으면 승리.',
+    '緑になったらタップ。3回の中央値が最短の人が勝ち。',
+    'Tap when green. Lowest median of three trials wins.',
   ),
   GameDef(
     12,

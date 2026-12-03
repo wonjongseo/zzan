@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../core/l10n.dart';
 import '../core/services.dart';
+import '../domain/rhythm.dart';
 
 class PartyToolsScreen extends StatefulWidget {
   const PartyToolsScreen({super.key});
@@ -10,18 +11,18 @@ class PartyToolsScreen extends StatefulWidget {
 }
 class _PartyToolsScreenState extends State<PartyToolsScreen> with WidgetsBindingObserver {
   int bpm=90, beat=0, seconds=30, remaining=30;
-  Timer? rhythm,countdown;
+  final rhythm=RhythmClock();
+  Timer? countdown;
   FeedbackService get fx=>Get.find<FeedbackService>();
-  bool get running=>rhythm?.isActive??false;
+  bool get running=>rhythm.running;
   @override void initState(){super.initState();WidgetsBinding.instance.addObserver(this);}
-  void stop(){rhythm?.cancel();countdown?.cancel();fx.stopNarration();if(mounted)setState((){});}
+  void stop(){rhythm.stop();countdown?.cancel();fx.stopNarration();if(mounted)setState((){});}
   void toggle(){
-    if(running){rhythm?.cancel();setState((){});return;}
+    if(running){rhythm.stop();setState((){});return;}
     beat=0;
-    fx.emit(FeedbackKind.tick,cue:'clap');
-    rhythm=Timer.periodic(Duration(milliseconds:(60000/bpm).round()),(_){
+    rhythm.start(BeatGrid(bpm),(index){
       if(!mounted)return;
-      setState(()=>beat=(beat+1)%4);
+      setState(()=>beat=index%4);
       fx.emit(FeedbackKind.tick,cue:beat==0?'clap':'tick',gain:beat==0?1:.55);
     });
     setState((){});
@@ -37,11 +38,11 @@ class _PartyToolsScreenState extends State<PartyToolsScreen> with WidgetsBinding
     });
   }
   @override void didChangeAppLifecycleState(AppLifecycleState state){if(state!=AppLifecycleState.resumed)stop();}
-  @override void dispose(){WidgetsBinding.instance.removeObserver(this);rhythm?.cancel();countdown?.cancel();fx.stopNarration();super.dispose();}
+  @override void dispose(){WidgetsBinding.instance.removeObserver(this);rhythm.stop();countdown?.cancel();fx.stopNarration();super.dispose();}
   @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:Text(tx('박자·타이머','リズム・タイマー','Rhythm & timer'))),body:SafeArea(child:ListView(padding:const EdgeInsets.all(20),children:[
     Text(tx('4박자 연습','4拍の練習','Four-beat practice'),style:Theme.of(context).textTheme.headlineSmall),
     Text('$bpm BPM'),
-    Slider(min:50,max:160,divisions:22,value:bpm.toDouble(),onChanged:(v){rhythm?.cancel();setState(()=>bpm=v.round());}),
+    Slider(min:50,max:160,divisions:22,value:bpm.toDouble(),onChanged:(v){rhythm.stop();setState(()=>bpm=v.round());}),
     Row(mainAxisAlignment:MainAxisAlignment.spaceEvenly,children:[for(var i=0;i<4;i++) CircleAvatar(radius:25,backgroundColor:running&&i==beat?Theme.of(context).colorScheme.primary:Colors.white24,foregroundColor:running&&i==beat?Colors.black:Colors.white,child:Text('${i+1}'))]),
     const SizedBox(height:12),
     FilledButton.icon(onPressed:toggle,icon:Icon(running?Icons.stop:Icons.play_arrow),label:Text(running?tx('정지','停止','Stop'):tx('박자 시작','開始','Start beat'))),

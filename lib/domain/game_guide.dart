@@ -30,23 +30,23 @@ const gameGuides = <int, GameGuide>{
     'Take turns stacking virtual hands.|After every player stacks twice, draw a floor.|The owner of the hand on the randomly selected floor is chosen.',
   ),
   5: GameGuide(
-    '화면의 토끼 역할과 양옆 두 사람을 확인해요.|박자 시작 후 4초간 토끼는 입 앞에서 손을 오므렸다 펴고, 양옆 사람은 당근을 먹는 동작을 박자에 맞춰 하세요.|진행자가 실수한 사람을 누르거나 모두 성공으로 다음 차례를 진행해요. 12번 성공하면 공동 승리예요.',
-    'ウサギ役と両隣の人を確認します。|4秒のリズムでウサギは口元で手を開閉、両隣はニンジンを食べるジェスチャー。|ミスした人を選ぶか全員成功で次へ。12回成功で全員勝利。',
+    '화면의 토끼 역할과 양옆 두 사람을 확인해요.|박자 시작 후 네 박자 동안 토끼는 입 앞에서 손을 오므렸다 펴고, 양옆 사람은 당근을 먹는 동작을 박자에 맞춰 하세요.|진행자가 실수한 사람을 누르거나 모두 성공으로 다음 차례를 진행해요. 12번 성공하면 공동 승리예요.',
+    'ウサギ役と両隣の人を確認します。|4拍のリズムでウサギは口元で手を開閉、両隣はニンジンを食べるジェスチャー。|ミスした人を選ぶか全員成功で次へ。12回成功で全員勝利。',
     'Check the rabbit and their two neighbors.|For four beats the rabbit opens and closes hands near the mouth, while the neighbors mime eating carrots.|The group marks a missed player, or continues if all succeed. Twelve successful rounds are a shared win.',
   ),
   6: GameGuide(
-    '화면에 표시된 두 사람을 확인해요.|4초의 박자에 맞춰 두 사람이 상대를 가리켜요. 같은 사람을 지목하면 함께 손동작을 하세요.|다 함께 성공 여부를 판단해요. 실수한 사람을 선택하면 종료, 12번 성공하면 공동 승리예요.',
-    '表示された2人を確認。|4秒のリズムで相手を指します。同じ相手なら一緒にジェスチャー。|みんなで判定し、ミスした人を選ぶか12回成功で全員勝利。',
+    '화면에 표시된 두 사람을 확인해요.|네 박자에 맞춰 두 사람이 상대를 가리켜요. 같은 사람을 지목하면 함께 손동작을 하세요.|다 함께 성공 여부를 판단해요. 실수한 사람을 선택하면 종료, 12번 성공하면 공동 승리예요.',
+    '表示された2人を確認。|4拍のリズムで相手を指します。同じ相手なら一緒にジェスチャー。|みんなで判定し、ミスした人を選ぶか12回成功で全員勝利。',
     'Check the two called players.|During four beats they point to someone else. If they point at the same person, make a gesture together.|Judge together; a missed player loses, or all win after twelve successes.',
   ),
   7: GameGuide(
-    '현재 참가자에게 필요한 딸기 횟수가 표시돼요.|박자 시작 후 4초 안에 화면을 정확히 그 횟수만큼 터치해요. 횟수는 1→8→1로 변해요.|부족하거나 초과하면 패배, 정확하면 다음 사람 차례예요.',
-    '必要なタップ回数を確認。|開始から4秒以内に指定回数だけ押します。回数は1→8→1と変化。|多すぎても少なすぎても負け。正確なら次の人。',
-    'Check the requested strawberry count.|Tap exactly that many times within four seconds. The count rises to eight and falls again.|Too many or too few loses; a correct count passes the turn.',
+    '현재 참가자에게 필요한 딸기 횟수가 표시돼요.|박자 시작 후 네 박자 안에 화면을 정확히 그 횟수만큼 터치해요. 횟수는 1→8→1로 변해요.|부족하거나 초과하면 패배, 정확하면 다음 사람 차례예요. 정밀 모드는 한 박자 준비 후 반 박자씩 타이밍도 판정해요.',
+    '必要なタップ回数を確認。|開始から4拍以内に指定回数だけ押します。回数は1→8→1と変化。|多すぎても少なすぎても負け。正確なら次の人。精密モードは準備1拍の後、半拍ごとのタイミングも判定。',
+    'Check the requested strawberry count.|Tap exactly that many times within four beats. The count rises to eight and falls again.|Too many or too few loses; a correct count passes the turn. Precision mode adds one count-in beat and checks half-beat timing.',
   ),
   8: GameGuide(
-    '화면의 이름과 반복 횟수를 확인해요.|4초 박자에 맞춰 지목된 이름을 해당 횟수만큼 말해요.|그룹이 성공 또는 실수를 판정해요. 실수하면 선택되고, 12번 성공하면 모두 승리해요.',
-    '表示された名前と回数を確認。|4秒のリズムに合わせ、その名前を指定回数繰り返します。|みんなで判定。ミスした人が負け。12回成功で全員勝利。',
+    '화면의 이름과 반복 횟수를 확인해요.|네 박자에 맞춰 지목된 이름을 해당 횟수만큼 말해요.|그룹이 성공 또는 실수를 판정해요. 실수하면 선택되고, 12번 성공하면 모두 승리해요.',
+    '表示された名前と回数を確認。|4拍のリズムに合わせ、その名前を指定回数繰り返します。|みんなで判定。ミスした人が負け。12回成功で全員勝利。',
     'Check the called name and repetition count.|Repeat the name that many times within the four-beat window.|The group judges success or a miss. Twelve successes make everyone a winner.',
   ),
   9: GameGuide(
@@ -55,14 +55,14 @@ const gameGuides = <int, GameGuide>{
     'A starting letter or initial pattern appears.|Say a matching word within five seconds, e.g. B → banana.|Friends judge the answer. A miss loses; twelve successes produce a shared win.',
   ),
   10: GameGuide(
-    '0→0→7→빵의 순서와 지목 대상을 확인해요.|4초 박자에 맞춰 각 구호와 지목 동작을 하고, 지목된 사람 주변은 알맞게 반응해요.|진행자가 실수한 사람을 선택하거나 모두 성공을 눌러요. 12번 성공하면 공동 승리예요.',
-    '0→0→7→リアクションと指名先を確認。|4秒のリズムで掛け声と指名を行い、周囲は反応します。|ミスした人を選ぶか全員成功で次へ。12回成功で全員勝利。',
+    '0→0→7→빵의 순서와 지목 대상을 확인해요.|네 박자에 맞춰 각 구호와 지목 동작을 하고, 지목된 사람 주변은 알맞게 반응해요.|진행자가 실수한 사람을 선택하거나 모두 성공을 눌러요. 12번 성공하면 공동 승리예요.',
+    '0→0→7→リアクションと指名先を確認。|4拍のリズムで掛け声と指名を行い、周囲は反応します。|ミスした人を選ぶか全員成功で次へ。12回成功で全員勝利。',
     'Check the 0→0→7→reaction sequence and called player.|Follow the calls and gestures in a four-beat window; neighbors react appropriately.|The group names a missed player or continues. Twelve successes earn a shared win.',
   ),
   11: GameGuide(
-    '참가자가 한 명씩 시작을 누르고 화면을 준비해요.|빨간 신호가 초록으로 바뀌는 순간 터치하세요. 너무 빨리 누르거나 10초를 넘기면 벌점 기록이에요.|모든 참가자의 반응 시간을 비교해 가장 짧은 사람이 승리해요.',
-    '1人ずつ開始します。|赤から緑になった瞬間にタップ。早押しや10秒の時間切れはペナルティ。|全員の反応時間を比べ、最短が勝ち。',
-    'Each player starts in turn.|Tap immediately when red changes to green. An early tap or ten-second timeout receives a penalty time.|The shortest recorded reaction wins.',
+    '참가자가 한 명씩 시작을 누르고 화면을 준비해요.|빨간 신호가 초록으로 바뀌는 순간 터치하세요. 너무 빨리 누르거나 10초를 넘기면 벌점 기록이에요.|각자 3회 시행하고 가운데 기록(중앙값)이 가장 짧은 사람이 승리해요.',
+    '1人ずつ開始します。|赤から緑になった瞬間にタップ。早押しや10秒の時間切れはペナルティ。|1人3回の測定の中央値が最短の人が勝ち。',
+    'Each player starts in turn.|Tap immediately when red changes to green. An early tap or ten-second timeout receives a penalty time.|Each player takes three trials; the lowest median reaction time wins.',
   ),
   12: GameGuide(
     '한 명씩 화면의 시작 버튼을 눌러요.|5초 동안 큰 TAP 버튼을 최대한 많이 누르세요. 화면에 횟수가 누적돼요.|모든 사람의 횟수를 비교하고 가장 많이 누른 사람이 승리해요.',
@@ -75,9 +75,9 @@ const gameGuides = <int, GameGuide>{
     'Every player gets eight seconds.|Tap moving targets to score as they move around the arena.|The player with the most hits wins.',
   ),
   14: GameGuide(
-    '한 사람씩 12초 동안 도전해요.|글자의 의미가 아니라 실제로 보이는 글자 색을 선택하세요. 예: 파랑이라는 글자가 빨간색이면 빨강을 선택해요.|맞으면 +1, 틀리면 -1(최소 0). 가장 높은 점수가 승리해요.',
-    '参加者は1人ずつ12秒間チャレンジします。|単語の意味ではなく文字色を選びます。青という文字が赤なら赤。|正解+1、不正解-1（最低0）。最高得点が勝ち。',
-    'Each player gets twelve seconds.|Select the actual ink color, not the meaning of the word. If BLUE is printed in red, choose red.|Correct +1, wrong -1 (minimum zero). Highest score wins.',
+    '한 사람씩 12초 동안 도전해요.|글자의 의미가 아니라 실제로 보이는 글자 색을 선택하세요. 예: 파랑이라는 글자가 빨간색이면 빨강을 선택해요.|색상 구분이 어렵다면 전체 참가자가 도형 모드로 실제 기호를 선택할 수 있어요. 맞으면 +1, 틀리면 -1(최소 0). 최고점이 승리해요.',
+    '参加者は1人ずつ12秒間チャレンジします。|単語の意味ではなく文字色を選びます。青という文字が赤なら赤。|色の識別が難しい場合は全員が図形モードで実際の記号を選べます。正解+1、不正解-1（最低0）。最高得点が勝ち。',
+    'Each player gets twelve seconds.|Select the actual ink color, not the meaning of the word. If BLUE is printed in red, choose red.|For color accessibility, all players can choose shape mode and match the symbol rather than its written name. Correct +1, wrong -1 (minimum zero). Highest score wins.',
   ),
   15: GameGuide(
     '3×3 칸에서 다섯 번 불빛이 켜지는 순서를 봐요.|표시가 끝나면 같은 순서로 칸을 터치하세요. 입력은 15초 안에 해야 해요.|오답 또는 완료 시 점수가 기록되고 맞힌 개수가 가장 큰 사람이 승리해요.',
