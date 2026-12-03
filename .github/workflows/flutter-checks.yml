@@ -44,4 +44,9 @@ jobs:
           cache: true
       - run: flutter --version
       - run: flutter pub get
-      - run: flutter build ios --simulator --debug --dart-define=ADMOB_TEST_MODE=true
+      - run: xcodebuild -version
+      - run: flutter build ios --simulator --debug --dart-define=ADMOB_TEST_MODE=true --verbose
+      - name: Diagnose Xcode project settings on failure
+        if: failure()
+        run: |
+          xcodebuild -project ios/Runner.xcodeproj -scheme Runner -configuration Debug -sdk iphonesimulator -showBuildSettings 2>&1 | tee /tmp/zzan-xcode-settings.log
