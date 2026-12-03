@@ -38,6 +38,15 @@ class _SocialGameState extends GameState<SocialGame> {
     tx('책', '本', 'Book'),
     tx('바다', '海', 'Sea'),
     tx('로봇', 'ロボット', 'Robot'),
+    tx("우주선", "宇宙船", "Spaceship"),
+    tx("수박", "スイカ", "Watermelon"),
+    tx("자전거", "自転車", "Bicycle"),
+    tx("펭귄", "ペンギン", "Penguin"),
+    tx("커피", "コーヒー", "Coffee"),
+    tx("나침반", "コンパス", "Compass"),
+    tx("연필", "鉛筆", "Pencil"),
+    tx("시계", "時計", "Clock"),
+    ...feedback.settings.customWords,
   ];
   List<String> get places => [
     tx('도서관', '図書館', 'Library'),
@@ -47,6 +56,10 @@ class _SocialGameState extends GameState<SocialGame> {
     tx('카페', 'カフェ', 'Cafe'),
     tx('박물관', '博物館', 'Museum'),
     tx('수족관', '水族館', 'Aquarium'),
+    tx("공원", "公園", "Park"),
+    tx("기차역", "駅", "Train station"),
+    tx("빵집", "パン屋", "Bakery"),
+    tx("미술관", "美術館", "Art gallery"),
   ];
   List<String> get missions => [
     tx('칭찬 한 번 하기', '1回褒める', 'Give a compliment'),
@@ -54,6 +67,11 @@ class _SocialGameState extends GameState<SocialGame> {
     tx('누군가에게 질문하기', '誰かに質問する', 'Ask someone a question'),
     tx('여행 이야기하기', '旅行の話をする', 'Mention a trip'),
     tx('손으로 하트 만들기', '手でハート', 'Make a heart'),
+    tx("추천 음식 소개하기", "おすすめの料理を紹介", "Recommend a dish"),
+    tx("친구의 이야기에 질문하기", "友達の話に質問", "Ask a follow-up question"),
+    tx("좋아하는 계절 이야기하기", "好きな季節を話す", "Mention your favorite season"),
+    tx("공통 취미 찾기", "共通の趣味を探す", "Find a shared hobby"),
+    ...feedback.settings.customMissions,
   ];
   List<String> get forbidden => [
     tx('진짜', '本当', 'Really'),

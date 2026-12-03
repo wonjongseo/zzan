@@ -306,10 +306,8 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       const SizedBox(height: 14),
       filters(),
-      if(settings.recentGames.isNotEmpty) ...[
-        heading(tx('최근 플레이','最近のゲーム','Recently played')),
-        Wrap(spacing:8,children:[for(final id in settings.recentGames.take(5)) ActionChip(label:Text(games.firstWhere((g)=>g.id==id).name),onPressed:()=>openGuide(games.firstWhere((g)=>g.id==id)))]),
-      ],
+      Obx((){final saved=settings.checkpoint.value;return saved==null?const SizedBox.shrink():Card(child:ListTile(leading:const Icon(Icons.restore),title:Text(tx('이전 세션 계속하기','前のセッションを続ける','Resume saved session')),subtitle:Text(tx('완료된 라운드부터 복구 · 진행 중이던 게임은 처음부터','完了したラウンドから復元・途中のゲームは最初から','Restore completed rounds; restart interrupted round')),onTap:()=>Get.to(()=>SessionScreen(mode:PlayMode.values.firstWhere((m)=>m.name==saved.mode),players:saved.players,queue:saved.queue,checkpoint:saved)),trailing:IconButton(icon:const Icon(Icons.delete_outline),tooltip:tx('저장 삭제','保存を削除','Discard save'),onPressed:()async{final yes=await Get.dialog<bool>(AlertDialog(title:Text(tx('저장된 세션을 삭제할까요?','保存を削除しますか？','Discard saved session?')),actions:[TextButton(onPressed:()=>Get.back(result:false),child:Text(tx('취소','キャンセル','Cancel'))),FilledButton(onPressed:()=>Get.back(result:true),child:Text(tx('삭제','削除','Delete')))]));if(yes==true)settings.saveCheckpoint(null);}))));}),
+      Obx(()=>settings.recentGames.isEmpty?const SizedBox.shrink():Column(crossAxisAlignment:CrossAxisAlignment.start,children:[heading(tx('최근 플레이','最近のゲーム','Recently played')),Wrap(spacing:8,children:[for(final id in settings.recentGames.take(5)) ActionChip(label:Text(games.firstWhere((g)=>g.id==id).name),onPressed:()=>openGuide(games.firstWhere((g)=>g.id==id)))])])),
       Card(child: ListTile(leading:const Icon(Icons.music_note),title:Text(tx('박자·타이머','リズム・タイマー','Rhythm & timer')),onTap:()=>Get.to(()=>const PartyToolsScreen()))),
       const SizedBox(height: 8),
       Card(child: ListTile(leading: const Icon(Icons.menu_book, color: acid), title: Text(tx('술게임 규칙 바로 보기','ルールをすぐ見る','Browse real-world rules')), onTap: () => setState(() { tab=1; category=-1; faceOnly=true; favoritesOnly=false; recentOnly=false; search=''; }))),

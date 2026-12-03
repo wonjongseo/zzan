@@ -8,6 +8,7 @@ import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../domain/game.dart';
+import '../domain/session_checkpoint.dart';
 import 'audio_palette.dart';
 import 'l10n.dart';
 
@@ -23,6 +24,11 @@ class AppSettings extends GetxController with WidgetsBindingObserver {
   final history = <Map<String, dynamic>>[].obs;
   final savedNames = <String>[].obs;
   final recentGames = <int>[].obs;
+  final checkpoint = Rxn<SessionCheckpoint>();
+  Future<void> saveCheckpoint(SessionCheckpoint? value) async {
+    checkpoint.value=value;
+    if(value==null){await prefs.remove('sessionCheckpoint');}else{await prefs.setString('sessionCheckpoint',jsonEncode(value.toJson()));}
+  }
   final customQuestions = <String>[].obs;
   final customWords = <String>[].obs;
   final customMissions = <String>[].obs;
@@ -57,6 +63,7 @@ class AppSettings extends GetxController with WidgetsBindingObserver {
     customQuestions.assignAll(prefs.getStringList('customQuestions')??[]);
     customWords.assignAll(prefs.getStringList('customWords')??[]);
     customMissions.assignAll(prefs.getStringList('customMissions')??[]);
+    try{checkpoint.value=SessionCheckpoint.parse(jsonDecode(prefs.getString('sessionCheckpoint')??'null'));}catch(_){}
     try {
       history.assignAll(
         (jsonDecode(prefs.getString('history') ?? '[]') as List).map(
@@ -125,9 +132,11 @@ class AppSettings extends GetxController with WidgetsBindingObserver {
     List<Player> players,
     Map<int, int> scores,
     int rounds,
-    String mode,
+    String mode, {String? sessionId}
   ) {
+    if(sessionId!=null&&history.any((r)=>r['sessionId']==sessionId))return;
     history.insert(0, {
+      if(sessionId!=null)'sessionId':sessionId,
       'date': DateTime.now().toIso8601String(),
       'mode': mode,
       'rounds': rounds,
@@ -139,6 +148,10 @@ class AppSettings extends GetxController with WidgetsBindingObserver {
     prefs.setString('history', jsonEncode(history));
   }
 
+  Future<void> clearPartyData() async {
+    history.clear();savedNames.clear();favorites.clear();recentGames.clear();customQuestions.clear();customWords.clear();customMissions.clear();checkpoint.value=null;
+    for(final key in ['history','names','favorites','recentGames','customQuestions','customWords','customMissions','sessionCheckpoint']){await prefs.remove(key);}
+  }
   void clearHistory() {
     history.clear();
     prefs.remove('history');

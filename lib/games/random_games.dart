@@ -70,6 +70,7 @@ class _RandomGameState extends GameState<RandomGame>
     tx('오늘의 좋은 일', '今日の良いこと', 'Share something good today'),
     tx('가상의 별명', 'ニックネーム', 'Invent a nickname'),
     tx('패스', 'パス', 'Pass'),
+
   ];
   @override
   void initState() {

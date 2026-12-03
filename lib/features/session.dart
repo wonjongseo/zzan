@@ -9,6 +9,7 @@ import '../core/l10n.dart';
 import '../core/services.dart';
 import '../domain/catalog.dart';
 import '../domain/game.dart';
+import '../domain/session_checkpoint.dart';
 import '../games/game_screen.dart';
 import '../ui/party_art.dart';
 import '../ui/party_showpieces.dart';
@@ -84,7 +85,7 @@ class _SetupScreenState extends State<SetupScreen> {
     super.dispose();
   }
 
-  void start() {
+  Future<void> start() async {
     final players = List.generate(
       count,
       (i) => Player(
@@ -119,6 +120,10 @@ class _SetupScreenState extends State<SetupScreen> {
       );
     }
     if (queue.isEmpty) return;
+    if(settings.checkpoint.value!=null){
+      final confirmed=await Get.dialog<bool>(AlertDialog(title:Text(tx('이전 세션을 교체할까요?','前のセッションを置き換えますか？','Replace saved session?')),content:Text(tx('새 게임을 시작하면 저장된 세션이 교체돼요.','新しいゲームで保存済みセッションが置き換わります。','Starting a new session replaces the saved one.')),actions:[TextButton(onPressed:()=>Get.back(result:false),child:Text(tx('취소','キャンセル','Cancel'))),FilledButton(onPressed:()=>Get.back(result:true),child:Text(tx('교체','置き換え','Replace')))]));
+      if(confirmed!=true||!mounted)return;
+    }
     Get.off(
       () => SessionScreen(mode: widget.mode, players: players, queue: queue),
     );
@@ -274,10 +279,12 @@ class SessionScreen extends StatefulWidget {
     required this.mode,
     required this.players,
     required this.queue,
+    this.checkpoint,
   });
   final PlayMode mode;
   final List<Player> players;
   final List<GameDef> queue;
+  final SessionCheckpoint? checkpoint;
   @override
   State<SessionScreen> createState() => _SessionScreenState();
 }
@@ -287,11 +294,21 @@ class _SessionScreenState extends State<SessionScreen> {
   late List<Player> bracket;
   int round = 0;
   bool busy = false, done = false, recorded = false;
+  late final String sessionId;
+  AppSettings get settings=>Get.find<AppSettings>();
+  Future<void> persist() async {
+    if(done){await settings.saveCheckpoint(null);return;}
+    await settings.saveCheckpoint(SessionCheckpoint(id:sessionId,mode:widget.mode.name,players:widget.players,queue:widget.queue,round:round,scores:Map.of(ledger.scores),streaks:Map.of(ledger.streaks),bracket:List.of(bracket)));
+  }
   @override
   void initState() {
     super.initState();
     ledger = SessionScores(widget.players);
-    bracket = [...widget.players]..shuffle();
+    final saved=widget.checkpoint;
+    sessionId=saved?.id??DateTime.now().microsecondsSinceEpoch.toString();
+    bracket = saved==null?([...widget.players]..shuffle()):[...saved.bracket];
+    if(saved!=null){round=saved.round;ledger.restore(saved.scores,saved.streaks,round);}
+    persist();
   }
 
   List<Player> get participants => widget.mode == PlayMode.tournament
@@ -304,6 +321,9 @@ class _SessionScreenState extends State<SessionScreen> {
     if (busy || done) return;
     setState(() => busy = true);
     final participating = participants;
+    final gameId=game.id;
+    await persist();
+    if(!mounted)return;
     final result = await Get.to<GameResult>(
       () => GameScreen(game: game, players: participating),
     );
@@ -330,17 +350,19 @@ class _SessionScreenState extends State<SessionScreen> {
       round++;
       done = round >= widget.queue.length;
     }
+    if(!result.skipped)settings.played(gameId);
     if (done && !recorded) {
       recorded = true;
       Get.find<AppSettings>().record(
         widget.players,
         ledger.scores,
         round,
-        widget.mode.name,
+        widget.mode.name, sessionId:sessionId,
       );
       Get.find<FeedbackService>().emit(FeedbackKind.celebration);
     }
-    setState(() => busy = false);
+    await persist();
+    if(mounted)setState(() => busy = false);
   }
 
   Future<void> exitSession() async {
@@ -350,7 +372,8 @@ class _SessionScreenState extends State<SessionScreen> {
       await Get.find<AdService>().completedSession();
       if (mounted) Get.back();
     } else {
-      Get.back();
+      await persist();
+      if(mounted)Get.back();
     }
   }
 
@@ -496,7 +519,7 @@ class _SessionScreenState extends State<SessionScreen> {
             ] else
               TextButton(
                 onPressed: exitSession,
-                child: Text(tx('세션 종료', 'セッション終了', 'End session')),
+                child: Text(tx('저장하고 나가기', '保存して戻る', 'Save & exit')),
               ),
           ],
         ),
