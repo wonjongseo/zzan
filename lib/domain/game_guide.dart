@@ -66,7 +66,7 @@ const gameGuides = <int, GameGuide>{
   ),
   12: GameGuide(
     '한 명씩 화면의 시작 버튼을 눌러요.|5초 동안 큰 TAP 버튼을 최대한 많이 누르세요. 화면에 횟수가 누적돼요.|모든 사람의 횟수를 비교하고 가장 많이 누른 사람이 승리해요.',
-    '1人ずつ開始。|5秒間、大きなTAPボタンをできるだけたくさん押します。|全員の回数を比較し、最多が勝ち。',
+    '参加者は1人ずつ開始ボタンを押します。|5秒間、大きなTAPボタンをできるだけたくさん押します。|全員の回数を比較し、最多が勝ち。',
     'Start one player at a time.|Tap the large button as many times as possible during five seconds.|The highest tap count wins.',
   ),
   13: GameGuide(
@@ -76,7 +76,7 @@ const gameGuides = <int, GameGuide>{
   ),
   14: GameGuide(
     '한 사람씩 12초 동안 도전해요.|글자의 의미가 아니라 실제로 보이는 글자 색을 선택하세요. 예: 파랑이라는 글자가 빨간색이면 빨강을 선택해요.|맞으면 +1, 틀리면 -1(최소 0). 가장 높은 점수가 승리해요.',
-    '1人12秒。|単語の意味ではなく文字色を選びます。青という文字が赤なら赤。|正解+1、不正解-1（最低0）。最高得点が勝ち。',
+    '参加者は1人ずつ12秒間チャレンジします。|単語の意味ではなく文字色を選びます。青という文字が赤なら赤。|正解+1、不正解-1（最低0）。最高得点が勝ち。',
     'Each player gets twelve seconds.|Select the actual ink color, not the meaning of the word. If BLUE is printed in red, choose red.|Correct +1, wrong -1 (minimum zero). Highest score wins.',
   ),
   15: GameGuide(

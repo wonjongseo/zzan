@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -6,7 +8,7 @@ plugins {
 }
 
 val signingFile = rootProject.file("key.properties")
-val releaseKeys = java.util.Properties().apply { if (signingFile.exists()) signingFile.inputStream().use { load(it) } }
+val releaseKeys = Properties().apply { if (signingFile.exists()) signingFile.inputStream().use { load(it) } }
 val signingFields = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
 val hasReleaseKeys = signingFields.all { !releaseKeys.getProperty(it).isNullOrBlank() }
 if (signingFile.exists() && !hasReleaseKeys) error("android/key.properties is incomplete")

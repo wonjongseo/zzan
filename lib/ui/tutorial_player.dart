@@ -123,9 +123,12 @@ class _TutorialPlayerState extends State<TutorialPlayer>
         borderRadius: BorderRadius.circular(22),
         border: Border.all(color: accent.withValues(alpha: .25)),
       ),
-      child: AnimatedBuilder(
-        animation: clip,
-        builder: (context, _) => Column(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final content = AnimatedBuilder(
+            animation: clip,
+            builder: (context, _) => Column(
+          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(children: [
@@ -145,9 +148,16 @@ class _TutorialPlayerState extends State<TutorialPlayer>
             ]),
             Semantics(
               label: captions[timeline.chapter],
-              child: AspectRatio(
-                aspectRatio: 320 / 176,
-                child: CustomPaint(painter: TutorialScene(widget.game.id, timeline)),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: constraints.hasBoundedHeight
+                      ? (constraints.maxHeight * .55 * 320 / 176).clamp(0.0, 480.0).toDouble()
+                      : 480),
+                  child: AspectRatio(
+                    aspectRatio: 320 / 176,
+                    child: CustomPaint(painter: TutorialScene(widget.game.id, timeline)),
+                  ),
+                ),
               ),
             ),
             Container(
@@ -195,7 +205,12 @@ class _TutorialPlayerState extends State<TutorialPlayer>
             Text(tx('기본 난이도 예시 · 실제 라운드와 무관','基本難易度の例・実際のラウンドとは別','Standard difficulty example · not live data'),
               style: const TextStyle(fontSize: 11, color: Colors.white54), textAlign: TextAlign.center),
           ],
-        ),
+            ),
+          );
+          return constraints.hasBoundedHeight
+              ? SingleChildScrollView(child: content)
+              : content;
+        },
       ),
     );
   }

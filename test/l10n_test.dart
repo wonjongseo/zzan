@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zzan/core/l10n.dart';
@@ -51,6 +52,7 @@ void main() {
     await tester.pumpWidget(GetMaterialApp(
       locale: Locale(settings.locale.value),
       supportedLocales: supportedLocales,
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       home: Builder(builder: (_) => Scaffold(body: Text(tx('한국어', '日本語', 'English')))),
     ));
     await tester.pumpAndSettle();

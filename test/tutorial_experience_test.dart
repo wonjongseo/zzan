@@ -101,6 +101,7 @@ void main() {
     )));
     await tester.pump(const Duration(seconds:6));
     expect(find.text(tutorialScripts[1]!.captions.first),findsOneWidget);
+    await tester.ensureVisible(find.widgetWithText(ChoiceChip,'Result'));
     await tester.tap(find.widgetWithText(ChoiceChip,'Result'));
     await tester.pumpAndSettle();
     expect(find.text(tutorialScripts[1]!.captions.last),findsOneWidget);
