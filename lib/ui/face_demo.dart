@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 class FaceDemo extends StatelessWidget{
@@ -39,7 +40,8 @@ class _FacePainter extends CustomPainter{
     if(gesture=='raise'){l=p+const Offset(-24,-12);r=p+const Offset(24,-12);}
     if(gesture=='point'){r=p+const Offset(35,12);}
     if(gesture=='carrot'){l=p+const Offset(-3,9);r=p+const Offset(3,14);}
-    l=Offset.lerp(p+const Offset(-23,39),l,progress)!;r=Offset.lerp(p+const Offset(23,39),r,progress)!;
+    final motion=gesture=='clap'?math.sin(progress*math.pi*2).abs():progress;
+    l=Offset.lerp(p+const Offset(-23,39),l,motion)!;r=Offset.lerp(p+const Offset(23,39),r,motion)!;
     line(c,left,l,skin,5);line(c,right,r,skin,5);hand(c,l,skin,up:true);hand(c,r,skin,up:true);
     label(c,String.fromCharCode(65+n),p+const Offset(0,57));
   }
@@ -71,7 +73,11 @@ class _FacePainter extends CustomPainter{
         if(id==41&&frame<3||id==46&&i==step)gesture='raise';
         person(c,Offset(320/(count+1)*(i+1),45),i,i==step,gesture:gesture);
       }
-      if(id==3&&frame==2)label(c,'✕',const Offset(160,12),22);
+      if(id==3&&frame==2){label(c,'3',const Offset(128,12),16);label(c,'3 ✕',const Offset(196,12),16);}
+      if(const {31,32,33,34,35,37,38,39,40,42,47,49}.contains(id)){
+        final cards=frame==0?['?','?','?']:frame==1?['A','B','?']:['✓','?','✓'];
+        for(var i=0;i<3;i++){final x=106+i*54.0;c.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center:Offset(x,130),width:36,height:22),const Radius.circular(4)),Paint()..color=colors[i].withValues(alpha:.3));label(c,cards[i],Offset(x,130));}
+      }
     }
     c.restore();
   }

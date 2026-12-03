@@ -359,7 +359,7 @@ class PartyRound {
         final stamp=now();
         if(lastTap!=null&&tapAt!=null&&stamp-tapAt!<=180){finish(GameResult(losers:[lastTap!,id],winners:ids.where((p)=>p!=id&&p!=lastTap)));break;}
         done.add(id);tapAt=stamp;lastTap=id;
-        if(done.length>=ids.length-1)lose(ids.firstWhere((p)=>!done.contains(p)));
+        if(done.length>=ids.length-1){deadline=min(deadline,stamp+180);}
         break;
       case 4:stack.add(id);if(stack.length==ids.length*2)lose(stack[rng.nextInt(stack.length)]);else _next();break;
       case 5:case 6:case 8:case 9:case 10:
@@ -442,6 +442,7 @@ class PartyRound {
         final word=value.trim().toLowerCase();
         if(words.contains(word))return false;
         if(gameId==45&&words.isNotEmpty&&!word.startsWith(String.fromCharCode(words.last.runes.last)))return false;
+        if(gameId==45&&(word.endsWith('ん')||word.endsWith('ン'))){lose(id);break;}
         if(gameId==44){text=word;_phase('wordJudge');break;}
         words.add(word);
         if(words.length>=20)finish(GameResult(winners:ids));else _next(seconds:10);

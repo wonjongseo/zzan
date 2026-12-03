@@ -330,6 +330,7 @@ class _ConversationGameState extends GameState<ConversationGame> {
                 feedback.emit(FeedbackKind.wrong);
                 return;
               }
+              if(id==45&&(v.endsWith('ん')||v.endsWith('ン'))){fail();return;}
               used.add(v);
               last = v;
               input.clear();
@@ -453,8 +454,8 @@ class _ConversationGameState extends GameState<ConversationGame> {
             board: LayoutBuilder(
               builder: (_, box) {
                 Offset normalized(Offset p) => Offset(
-                  (p.dx / box.maxWidth).clamp(0.0, 1.0),
-                  (p.dy / box.maxHeight).clamp(0.0, 1.0),
+                  (p.dx / box.maxWidth).clamp(0.0, 1.0).toDouble(),
+                  (p.dy / box.maxHeight).clamp(0.0, 1.0).toDouble(),
                 );
                 return GestureDetector(
                   key: const ValueKey('draw-relay-arena'),

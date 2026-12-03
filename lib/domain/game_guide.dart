@@ -30,9 +30,9 @@ const gameGuides = <int, GameGuide>{
     'Take turns stacking virtual hands.|After every player stacks twice, draw a floor.|The owner of the hand on the randomly selected floor is chosen.',
   ),
   5: GameGuide(
-    '화면의 토끼 역할과 양옆 두 사람을 확인해요.|박자 시작 후 4초간 토끼는 귀를, 양옆 사람은 당근을 먹는 동작을 박자에 맞춰 하세요.|진행자가 실수한 사람을 누르거나 모두 성공으로 다음 차례를 진행해요. 12번 성공하면 공동 승리예요.',
-    'ウサギ役と両隣の人を確認します。|4秒のリズムでウサギは耳、両隣はニンジンを食べるジェスチャー。|ミスした人を選ぶか全員成功で次へ。12回成功で全員勝利。',
-    'Check the rabbit and their two neighbors.|For four beats the rabbit makes ears, while the neighbors mime eating carrots.|The group marks a missed player, or continues if all succeed. Twelve successful rounds are a shared win.',
+    '화면의 토끼 역할과 양옆 두 사람을 확인해요.|박자 시작 후 4초간 토끼는 입 앞에서 손을 오므렸다 펴고, 양옆 사람은 당근을 먹는 동작을 박자에 맞춰 하세요.|진행자가 실수한 사람을 누르거나 모두 성공으로 다음 차례를 진행해요. 12번 성공하면 공동 승리예요.',
+    'ウサギ役と両隣の人を確認します。|4秒のリズムでウサギは口元で手を開閉、両隣はニンジンを食べるジェスチャー。|ミスした人を選ぶか全員成功で次へ。12回成功で全員勝利。',
+    'Check the rabbit and their two neighbors.|For four beats the rabbit opens and closes hands near the mouth, while the neighbors mime eating carrots.|The group marks a missed player, or continues if all succeed. Twelve successful rounds are a shared win.',
   ),
   6: GameGuide(
     '화면에 표시된 두 사람을 확인해요.|4초의 박자에 맞춰 두 사람이 상대를 가리켜요. 같은 사람을 지목하면 함께 손동작을 하세요.|다 함께 성공 여부를 판단해요. 실수한 사람을 선택하면 종료, 12번 성공하면 공동 승리예요.',

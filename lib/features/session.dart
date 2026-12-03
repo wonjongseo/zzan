@@ -370,7 +370,7 @@ class _SessionScreenState extends State<SessionScreen> {
     if (done) {
       setState(() => busy = true);
       await Get.find<AdService>().completedSession();
-      if (mounted) Get.back();
+      if (mounted) {setState(()=>busy=false);Get.back();}
     } else {
       await persist();
       if(mounted)Get.back();

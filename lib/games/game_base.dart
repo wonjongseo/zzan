@@ -54,6 +54,7 @@ abstract class GameState<T extends StatefulWidget> extends State<T>
   void clock(int secs, VoidCallback onEnd, {VoidCallback? onTick}) {
     timers.removeWhere((t)=>!t.isActive);
     seconds = ctx.challenge && ctx.game.id == 1 && secs == 5 ? 3 : secs;
+    final total=seconds;
     timers.add(
       Timer.periodic(const Duration(seconds: 1), (t) {
         if (!mounted || ended) {
@@ -61,7 +62,7 @@ abstract class GameState<T extends StatefulWidget> extends State<T>
           return;
         }
         if (paused) return;
-        setState(() => seconds--);
+        setState(() => seconds=max(0,total-t.tick));
         if (onTick != null) {
           onTick();
         } else if (ctx.game.id != 11 &&
@@ -225,10 +226,10 @@ abstract class GameState<T extends StatefulWidget> extends State<T>
     children: [
       PlayerAvatar(player: current, size: 36),
       const SizedBox(width: 8),
-      Text(
-        current.name,
+      Flexible(child:Text(
+        current.name,maxLines:2,overflow:TextOverflow.ellipsis,
         style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
-      ),
+      )),
     ],
   );
   Widget action(String title, VoidCallback? onTap, {Color? color}) => SizedBox(

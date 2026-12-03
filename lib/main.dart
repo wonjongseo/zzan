@@ -111,6 +111,8 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   int tab = 0, category = -1;
   String search = '';
+  final searchController=TextEditingController();
+  @override void dispose(){searchController.dispose();super.dispose();}
   bool favoritesOnly = false, faceOnly=false, recentOnly=false;
   int playerFilter=0, minuteFilter=0;
   PartyDifficulty difficulty=PartyDifficulty.any;
@@ -191,26 +193,25 @@ class _HomeScreenState extends State<HomeScreen> {
               child: IndexedStack(
                 index: tab,
                 children: [
-                  home(),
-                  catalog(),
-                  history(),
-                  FeedbackSurface(
-                    service: Get.find<FeedbackService>(),
-                    child: settingsPage(),
-                  ),
+                  TickerMode(enabled:tab==0,child:RepaintBoundary(child:home())),
+                  TickerMode(enabled:tab==1,child:RepaintBoundary(child:catalog())),
+                  TickerMode(enabled:tab==2,child:history()),
+                  TickerMode(enabled:tab==3,child:FeedbackSurface(service:Get.find<FeedbackService>(),child:settingsPage())),
                 ],
               ),
             ),
             if (tab <= 1)
               Obx(
                 () => Get.find<AdService>().available.value
-                    ? const Center(child: SafeBanner())
+                    && MediaQuery.sizeOf(context).height>=500 ? const Center(child: SafeBanner())
                     : const SizedBox.shrink(),
               ),
           ],
         ))),
       ),
       bottomNavigationBar: NavigationBar(
+        labelBehavior: MediaQuery.sizeOf(context).height<500?NavigationDestinationLabelBehavior.onlyShowSelected:NavigationDestinationLabelBehavior.alwaysShow,
+        height:MediaQuery.sizeOf(context).height<500?55:80,
         selectedIndex: tab,
         onDestinationSelected: selectTab,
         destinations: [
@@ -311,7 +312,7 @@ class _HomeScreenState extends State<HomeScreen> {
       Obx(()=>settings.recentGames.isEmpty?const SizedBox.shrink():Column(crossAxisAlignment:CrossAxisAlignment.start,children:[heading(tx('최근 플레이','最近のゲーム','Recently played')),Wrap(spacing:8,children:[for(final id in settings.recentGames.take(5)) ActionChip(label:Text(games.firstWhere((g)=>g.id==id).name),onPressed:()=>openGuide(games.firstWhere((g)=>g.id==id)))])])),
       Card(child: ListTile(leading:const Icon(Icons.music_note),title:Text(tx('박자·타이머','リズム・タイマー','Rhythm & timer')),onTap:()=>Get.to(()=>const PartyToolsScreen()))),
       const SizedBox(height: 8),
-      Card(child: ListTile(leading: const Icon(Icons.menu_book, color: acid), title: Text(tx('술게임 규칙 바로 보기','ルールをすぐ見る','Browse real-world rules')), onTap: () => setState(() { tab=1; category=-1; faceOnly=true; favoritesOnly=false; recentOnly=false; search=''; }))),
+      Card(child: ListTile(leading: const Icon(Icons.menu_book, color: acid), title: Text(tx('술게임 규칙 바로 보기','ルールをすぐ見る','Browse real-world rules')), onTap: () => setState(() { tab=1; category=-1; faceOnly=true; favoritesOnly=false; recentOnly=false; search=''; searchController.clear(); }))),
       Card(child: ListTile(leading: const Icon(Icons.shuffle), title: Text(tx('앱으로 랜덤 플레이','スマホでランダムプレイ','Random phone game')), onTap: () => setup(PlayMode.random))),
       heading(tx('함께 즐기는 방법', '遊び方', 'Ways to play')),
       Card(child: ListTile(leading: const Icon(Icons.groups_rounded, color: acid, size: 34), title: Text(tx('각자 휴대폰으로 플레이', '各自のスマホでプレイ', 'Multiplayer on separate phones'), style: const TextStyle(fontWeight: FontWeight.w900)), subtitle: Text(tx('주변 · Wi-Fi · 온라인', '近く · Wi-Fi · オンライン', 'Nearby · Wi-Fi · Online')), trailing: const Icon(Icons.chevron_right), onTap: () { Get.find<FeedbackService>().stopMusicPreview(); Get.to(() => const PartyMultiplayerScreen()); })),
@@ -389,13 +390,13 @@ class _HomeScreenState extends State<HomeScreen> {
               tab = 1;
               category = i;
               favoritesOnly = false;
-              search = '';
+              search = ''; searchController.clear(); faceOnly=false; recentOnly=false;
             }),
           ),
         ),
     ],
   );
-  Widget filters({bool modal=false}) => modal ? Padding(padding:const EdgeInsets.all(12),child:FilledButton.tonalIcon(onPressed:()=>showModalBottomSheet<void>(context:context,isScrollControlled:true,useSafeArea:true,builder:(_)=>StatefulBuilder(builder:(context,refresh)=>SingleChildScrollView(child:Padding(padding:const EdgeInsets.all(12),child:Column(mainAxisSize:MainAxisSize.min,children:[filterFields(refresh),TextButton(onPressed:()=>Navigator.pop(context),child:Text(tx('닫기','閉じる','Close')))]))))),icon:const Icon(Icons.tune),label:Text(tx('추천 필터','おすすめフィルター','Game filters')))) : ExpansionTile(
+  Widget filters({bool modal=false}) => modal ? Padding(padding:EdgeInsets.all(MediaQuery.sizeOf(context).height<500?2:12),child:FilledButton.tonalIcon(onPressed:()=>showModalBottomSheet<void>(context:context,isScrollControlled:true,useSafeArea:true,builder:(_)=>StatefulBuilder(builder:(context,refresh)=>SingleChildScrollView(child:Padding(padding:const EdgeInsets.all(12),child:Column(mainAxisSize:MainAxisSize.min,children:[filterFields(refresh),TextButton(onPressed:()=>Navigator.pop(context),child:Text(tx('닫기','閉じる','Close')))]))))),icon:const Icon(Icons.tune),label:Text(tx('추천 필터','おすすめフィルター','Game filters')))) : ExpansionTile(
     initiallyExpanded: false,
     title:Text(tx('인원·시간·분위기 필터','人数・時間・雰囲気','Players · time · mood')),
     children:[filterFields((fn)=>fn())],
@@ -426,12 +427,14 @@ class _HomeScreenState extends State<HomeScreen> {
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+          padding: EdgeInsets.symmetric(horizontal: 18, vertical: MediaQuery.sizeOf(context).height<500?2:8),
           child: TextField(
+            controller:searchController,
             onChanged: (v) => setState(() => search = v),
             decoration: InputDecoration(
               prefixIcon: const Icon(Icons.search),
               hintText: tx('게임 검색', 'ゲームを検索', 'Search games'),
+              isDense:MediaQuery.sizeOf(context).height<500,
             ),
           ),
         ),
@@ -442,10 +445,10 @@ class _HomeScreenState extends State<HomeScreen> {
             children: [
               ChoiceChip(
                 label: Text(tx('전체', 'すべて', 'All')),
-                selected: category < 0 && !favoritesOnly,
+                selected: category < 0 && !favoritesOnly && !faceOnly && !recentOnly,
                 onSelected: (_) => setState(() {
                   category = -1;
-                  favoritesOnly = false;
+                  favoritesOnly = false;faceOnly=false;recentOnly=false;
                 }),
               ),
               const SizedBox(width: 6),
@@ -493,7 +496,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                   subtitle: Text(
-                    faceGuides.containsKey(g.id) ? tx('대면 게임 · 규칙과 시범','対面ゲーム・ルールと見本','Face-to-face · rules & example') : '${g.minPlayers}–10 ${tx('명', '人', 'players')} · ${g.rules}',
+                    '${g.minPlayers}–10 ${tx('명','人','players')} · ~${estimatedMinutes(g.id)} ${tx('분','分','min')} · ${difficultyLabel(difficultyOf(g.id))}\n${faceGuides.containsKey(g.id)?tx('대면 게임 · 규칙과 시범','対面ゲーム・ルールと見本','Face-to-face · rules & example'):g.rules}',
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
