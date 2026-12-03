@@ -14,3 +14,7 @@
 
 ## 원칙
 기능을 더 늘리지 않는다. 별도 게임 서버 없음. EOS 제외 유지. Flutter 3.38.9/Dart 3.10.8. 실기기 검증과 CI, 계정/스토어 설정은 각각 별도 게이트로 추적한다. 소스 추가만으로 테스트 통과를 주장하지 않는다. 이 문서는 출시 승인 또는 모든 분기/번역 검증 완료 선언이 아니다.
+
+## CI 확인 추가
+- 중간 안정화 커밋 `62969ced`의 [47140729497](https://github.com/wonjongseo/zzan/actions/runs/47140729497): Flutter pub get/analyze 및 158개 테스트 통과. 후속 커밋으로 빌드 취소. 최종 커밋에는 추가 테스트와 네트워크 경계 변경이 있어 독립 재검증 필요.
+- 기존 47136492766 iOS job: config-only, pod install 및 lock 산출 성공. Xcode 26.6에서 generic iOS Simulator destination 부재로 실패; unsigned release는 실행되지 않았다. macos-26 고정, 필요 시 `xcodebuild -downloadPlatform iOS`, unsigned release 우선 및 simulator 빌드 독립 조건으로 CI 수정. 런타임 다운로드와 새 iOS 컴파일의 실제 성공은 미확정. Apple 안내: https://developer.apple.com/documentation/xcode/downloading-and-installing-additional-xcode-components
