@@ -11,6 +11,9 @@ class FaceGuide {
     if (id == 9) return currentLanguage == 'ko' ? text : currentLanguage == 'ja' ? ['か','かさ','かめ','かさ ✕'][index] : ['B','Banana','Book','Banana ✕'][index];
     if (id == 10 && index < 3) return ['A → B: ','B → C: ','C → D: '][index]+(index<2?tx('공','ゼロ','Zero'):tx('칠','セブン','Seven'));
     if (id == 10 && index == 3) return tx('D → E: 빵','D → E: パン','D → E: Bang');
+    if(id==31&&index<2)return ['A','B'][index]+': '+tx('사과','りんご','Apple');
+    if(id==44&&index==0)return tx('서울 2호선','東京メトロ銀座線','Name stations on one line');
+    if(id==45&&index<2)return [tx('사과 → 과일','りんご → ごりら','cat → tree'),tx('과일 → 일기','ごりら → らっぱ','tree → egg')][index];
     return text;
   }
   List<String> get steps => tx(ko,ja,en).split('|');

@@ -1,11 +1,12 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'face_storyboard.dart';
 
 class FaceDemo extends StatelessWidget{
   const FaceDemo({super.key,required this.id,required this.frame,this.reduced=false});
   final int id,frame;
   final bool reduced;
-  @override Widget build(BuildContext context)=>SizedBox(height:168,width:double.infinity,child:RepaintBoundary(child:TweenAnimationBuilder<double>(key:ValueKey((id,frame)),tween:Tween(begin:0.0,end:1.0),duration:Duration(milliseconds:reduced||MediaQuery.disableAnimationsOf(context)?0:650),builder:(_,t,__)=>CustomPaint(painter:_FacePainter(id,frame,Theme.of(context).colorScheme.primary,t)))));
+  @override Widget build(BuildContext context)=>id>=31?FaceStoryboard(id:id,frame:frame,reduced:reduced):SizedBox(height:168,width:double.infinity,child:RepaintBoundary(child:TweenAnimationBuilder<double>(key:ValueKey((id,frame)),tween:Tween(begin:0.0,end:1.0),duration:Duration(milliseconds:reduced||MediaQuery.disableAnimationsOf(context)?0:650),builder:(_,t,__)=>CustomPaint(painter:_FacePainter(id,frame,Theme.of(context).colorScheme.primary,t)))));
 }
 class _FacePainter extends CustomPainter{
   _FacePainter(this.id,this.frame,this.accent,this.progress);
@@ -40,6 +41,8 @@ class _FacePainter extends CustomPainter{
     if(gesture=='mouth'){l=p+const Offset(-10,6);r=p+const Offset(10,6);}
     if(gesture=='raise'){l=p+const Offset(-24,-12);r=p+const Offset(24,-12);}
     if(gesture=='point'){r=p+const Offset(35,12);}
+    if(gesture=='pointBoth'){l=p+const Offset(-34,12);r=p+const Offset(34,12);}
+    if(gesture=='circle'){final a=progress*math.pi*2;l=p+Offset(-25+8*math.cos(a),20+8*math.sin(a));r=p+Offset(25-8*math.cos(a),20+8*math.sin(a));}
     if(gesture=='carrot'){l=p+const Offset(-3,9);r=p+const Offset(3,14);}
     final motion=gesture=='clap'?(progress>=1?1.0:math.sin(progress*math.pi*(id==1&&frame==10?2:1)).abs()):progress;
     l=Offset.lerp(p+const Offset(-23,39),l,motion)!;r=Offset.lerp(p+const Offset(23,39),r,motion)!;
@@ -86,10 +89,12 @@ class _FacePainter extends CustomPainter{
         var gesture='';
         if(id==1&&const {2,5,8,10}.contains(frame)&&i==step)gesture='clap';
         if(id==5){if(frame==0&&i==0||frame==2&&i==1)gesture='mouth';if(frame==1&&i==0||frame==3&&i==1)gesture='point';if(frame==2&&(i==0||i==2))gesture='carrot';}
-        if(id==6){if(frame==0&&i==0||frame==1&&(i==1||i==2))gesture='point';if(frame==3)gesture='raise';}
+        if(id==6){if(frame==0&&i==0)gesture='pointBoth';if(frame==1&&(i==1||i==2))gesture='point';if(frame==2&&i==3)gesture='circle';if(frame==3)gesture='circle';}
         if(id==10){if(frame<4&&i==frame)gesture='point';if(frame>=4&&(i==0||i==3))gesture='raise';}
-        if(id==8&&i==step)gesture='clap';
+        if(id==8&&i==step)gesture=frame==0?'clap':frame==1||frame==3?'point':'mouth';
         if(id==7&&i==step)gesture='clap';
+        if(id==3&&(i==step||frame==2&&i==1))gesture='raise';
+        if(const {2,9,26}.contains(id)&&i==step)gesture='mouth';
         if(id==41&&i==step)gesture='raise';
         if(id==36&&frame==2||id==29&&i==step)gesture='point';
         if(id==41&&frame<3||id==46&&i==step)gesture='raise';
@@ -112,6 +117,8 @@ class _FacePainter extends CustomPainter{
         label(c,'→',const Offset(123,134));label(c,'→',const Offset(196,134));
       }
       if(id==3&&frame==2){label(c,'3',const Offset(128,12),16);label(c,'3 ✕',const Offset(196,12),16);}
+      if(id==29){final links=[(0,1),(1,3),(3,2)];for(var i=0;i<links.length;i++){final p=links[i];final a=Offset(64.0*(p.$1+1),12+i*9.0);final b=Offset(64.0*(p.$2+1),12+i*9.0);if(i<=frame){final end=i==frame?Offset.lerp(a,b,progress)!:b;line(c,a,end,colors[i],2);line(c,end,end+Offset(a.dx<b.dx?-6:6,4),colors[i],2);}}if(frame==3)label(c,'C ★',const Offset(192,130),16);}
+      if(id==8){for(var i=0;i<4;i++){c.drawCircle(Offset(112+i*32.0,135),9,Paint()..color=i==((progress*4).floor()%4)?accent:Colors.white24);label(c,'${i+1}',Offset(112+i*32.0,135),10);}}
       if(id==2||id==26||id==7||id==9||id==44||id==45||id==50){
         final examples=switch(id){2=>['1,2','3,4,5','6','28,29','30','31 ✕'],26=>['?','30 ↑','70 ↓','42 ✓'],7=>['1','2','3','4','3','2','1'],9=>['?','✓','✓','✕'],44||45=>['A','B','✕'],_=>['5s','1','2','3 ✓']};
         label(c,examples[frame.clamp(0,examples.length-1).toInt()],const Offset(160,128),18);

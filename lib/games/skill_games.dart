@@ -29,6 +29,7 @@ class _SkillGameState extends GameState<SkillGame> {
   final reactionTrials=<int>[];
   static const trialCount=3;
   bool symbolMode=false;
+  bool modesLocked=false;
   static const symbols=['●','▲','■','◆'];
   List<String> get symbolsNames=>[tx('원','丸','Circle'),tx('삼각형','三角','Triangle'),tx('사각형','四角','Square'),tx('마름모','ひし形','Diamond')];
   void finishReaction(int value){
@@ -50,6 +51,7 @@ class _SkillGameState extends GameState<SkillGame> {
   bool sensorAvailable = true;
   double ball = 0, stable = 0, drift = 0;
   int lastSwipe = 0;
+  int lastBalanceMicros=0;
   double shakeOffset = 0;
   final watch = Stopwatch();
   TargetFlame? flame;
@@ -83,6 +85,7 @@ class _SkillGameState extends GameState<SkillGame> {
     stable = 0;
     drift = 0;
     lastSwipe = 0;
+    lastBalanceMicros=0;
     shakeOffset = 0;
     tilt = false;
     showMemory = false;
@@ -122,7 +125,7 @@ class _SkillGameState extends GameState<SkillGame> {
   }
 
   void start() {
-    refresh(() => active = true);
+    refresh(() {active=true;modesLocked=true;});
     tap();
     watch
       ..reset()
@@ -212,6 +215,9 @@ class _SkillGameState extends GameState<SkillGame> {
         timers.add(
           Timer.periodic(const Duration(milliseconds: 100), (t) {
             if (!active || paused) return;
+            final now=watch.elapsedMicroseconds;
+            final dt=((now-lastBalanceMicros)/1000).clamp(0.0,200.0).toDouble();
+            lastBalanceMicros=now;
             refresh(() {
               if (!tilt) {
                 drift = (drift + (rng.nextDouble() - .5) * (ctx.challenge ? .23 : .14)).clamp(
@@ -224,7 +230,7 @@ class _SkillGameState extends GameState<SkillGame> {
                   1,
                 ).toDouble();
               }
-              if (ball.abs() < .24) stable += 100;
+              if (ball.abs() < .24) stable=(stable+dt).clamp(0.0,8000.0).toDouble();
             });
           }),
         );
@@ -447,7 +453,7 @@ class _SkillGameState extends GameState<SkillGame> {
             ),
           ),
         if(id==11)Text('${tx('시행','試行','Trial')} ${reactionTrials.length+1}/$trialCount · ${tx('중앙값','中央値','Median')}: ${reactionTrials.isEmpty?'—':medianReaction(reactionTrials)} ms'),
-        if(id==14)SwitchListTile(title:Text(tx('도형 모드','図形モード','Shape mode')),subtitle:Text(tx('색상 대신 도형으로 판정 (전체 참가자 공통)','色の代わりに図形で判定（全員共通）','Judge shapes instead of colors (all players)')),value:symbolMode,onChanged:scores.isEmpty?(v)=>refresh(()=>symbolMode=v):null),
+        if(id==14)SwitchListTile(title:Text(tx('도형 모드','図形モード','Shape mode')),subtitle:Text(tx('색상 대신 도형으로 판정 (전체 참가자 공통)','色の代わりに図形で判定（全員共通）','Judge shapes instead of colors (all players)')),value:symbolMode,onChanged:!modesLocked?(v)=>refresh(()=>symbolMode=v):null),
         if ([17, 20].contains(id))
           SwitchListTile(
             title: Text(tx('센서 모드', 'センサー', 'Motion input')),
@@ -507,7 +513,7 @@ class _SkillGameState extends GameState<SkillGame> {
           14 => Column(
             children: [
               Text(
-                symbolMode?'\u0024{symbols[ink]}  \u0024{symbolsNames[word]}':colorNames[word],
+                symbolMode?'${symbols[ink]}  ${symbolsNames[word]}':colorNames[word],
                 style: TextStyle(
                   fontSize: 44,
                   fontWeight: FontWeight.w900,
@@ -531,7 +537,7 @@ class _SkillGameState extends GameState<SkillGame> {
                         }
                         refresh(newColor);
                       },
-                      child: Text(symbolMode?'\u0024{symbols[i]} \u0024{symbolsNames[i]}':colorNames[i]),
+                      child: Text(symbolMode?'${symbols[i]} ${symbolsNames[i]}':colorNames[i]),
                     ),
                 ],
               ),

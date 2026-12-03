@@ -10,6 +10,7 @@ import '../domain/party_discovery.dart';
 import '../domain/house_rules.dart';
 import '../domain/game.dart';
 import '../domain/face_guide.dart';
+import '../domain/rhythm.dart';
 
 class FaceGuideScreen extends StatefulWidget {
   const FaceGuideScreen({super.key, required this.game, required this.onDigital});
@@ -29,22 +30,20 @@ class _FaceGuideScreenState extends State<FaceGuideScreen> with WidgetsBindingOb
   int bpm=80;
   FeedbackService? get fx=>Get.isRegistered<FeedbackService>()?Get.find<FeedbackService>():null;
   @override void initState(){super.initState();WidgetsBinding.instance.addObserver(this);if(Get.isRegistered<AppSettings>()){variant=Get.find<AppSettings>().ruleVariant(widget.game.id).clamp(0,houseRules(widget.game.id).length).toInt();}}
-  void stop(){timer?.cancel();fx?.stopNarration();if(mounted)setState((){});}
+  void stop(){timer.stop();fx?.stopNarration();if(mounted)setState((){});}
   @override void didChangeAppLifecycleState(AppLifecycleState state){if(state!=AppLifecycleState.resumed)stop();}
   Future<void> speak() async {if(!voice||fx==null)return;final ok=await fx!.speakTutorial(faceGuides[widget.game.id]!.frameAt(widget.game.id,frame),tx('ko-KR','ja-JP','en-US'));if(!ok&&mounted&&voice){setState(()=>voice=false);ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tx('기기 음성 팩이 필요해요. 자막은 계속 제공돼요.','端末の音声が必要です。字幕は利用できます。','Device voice pack unavailable. Captions remain available.'))));}}
   int frame=0;
-  Timer? timer;
-  bool get playing=>timer?.isActive??false;
+  final timer=RhythmClock();
+  bool get playing=>timer.running;
   void toggle(){
     if(playing){stop();return;}
     if(MediaQuery.disableAnimationsOf(context)||(fx?.settings.reduced.value??false)){setState(()=>frame=(frame+1)%faceGuides[widget.game.id]!.frames.length);speak();return;}
-    setState((){frame=0;speak();timer=Timer.periodic(Duration(milliseconds:(120000/bpm).round()),(_){
-      if(!mounted)return;
-      final n=faceGuides[widget.game.id]!.frames.length;
-      if(frame+1>=n){timer?.cancel();setState((){});}else{setState(()=>frame++);speak();}
-    });});
+    final n=faceGuides[widget.game.id]!.frames.length;
+    setState(()=>frame=0);
+    timer.start(BeatGrid(bpm),(beat){if(!mounted)return;final next=beat~/2;if(next==frame&&beat!=0)return;setState(()=>frame=next.clamp(0,n-1).toInt());speak();},beats:n*2,onDone:(){if(mounted)setState((){});});
   }
-  @override void dispose(){WidgetsBinding.instance.removeObserver(this);timer?.cancel();fx?.stopNarration();super.dispose();}
+  @override void dispose(){WidgetsBinding.instance.removeObserver(this);timer.stop();fx?.stopNarration();super.dispose();}
   @override Widget build(BuildContext context){
     final guide=faceGuides[widget.game.id]!;
     final variants=houseRules(widget.game.id);
@@ -59,7 +58,7 @@ class _FaceGuideScreenState extends State<FaceGuideScreen> with WidgetsBindingOb
       if(!quick) Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(children:[
         Semantics(label:guide.frameAt(widget.game.id,frame),child:FaceDemo(id:widget.game.id,frame:frame,reduced:fx?.settings.reduced.value??false)),
         const SizedBox(height:18),
-        SizedBox(height:90,child:Center(child:AnimatedSwitcher(duration:const Duration(milliseconds:250),child:Text(guide.frameAt(widget.game.id,frame),key:ValueKey(frame),textAlign:TextAlign.center,style:const TextStyle(fontSize:26,fontWeight:FontWeight.bold))))),
+        ConstrainedBox(constraints:const BoxConstraints(minHeight:70),child:Center(child:AnimatedSwitcher(duration:const Duration(milliseconds:250),child:Text(guide.frameAt(widget.game.id,frame),key:ValueKey(frame),textAlign:TextAlign.center,style:const TextStyle(fontSize:22,fontWeight:FontWeight.bold))))),
         Row(mainAxisAlignment:MainAxisAlignment.center,children:[
           IconButton(tooltip:tx('이전','前へ','Previous'),onPressed:frame==0?null:(){stop();setState(()=>frame--);speak();},icon:const Icon(Icons.skip_previous)),
           FilledButton.icon(onPressed:toggle,icon:Icon(playing?Icons.pause:Icons.play_arrow),label:Text(playing?tx('정지','停止','Pause'):(MediaQuery.disableAnimationsOf(context)||(fx?.settings.reduced.value??false))?tx('다음 장면','次の場面','Next scene'):tx('시범 재생','見本再生','Play example'))),

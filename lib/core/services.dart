@@ -27,9 +27,9 @@ class AppSettings extends GetxController with WidgetsBindingObserver {
   Future<void> savePlayerPreset(String label,List<String> names) async{
     final key=label.trim();if(key.isEmpty||key.length>24||names.length<2||names.length>10||(!playerPresets.containsKey(key)&&playerPresets.length>=10))return;
     playerPresets[key]=names.map((v)=>v.trim()).map((v)=>v.length>24?v.substring(0,24):v).toList();
-    await prefs.setString('playerPresets',jsonEncode(playerPresets));
+    await prefs.setString('playerPresets',jsonEncode(Map<String,List<String>>.of(playerPresets)));
   }
-  Future<void> deletePlayerPreset(String label) async{playerPresets.remove(label);await prefs.setString('playerPresets',jsonEncode(playerPresets));}
+  Future<void> deletePlayerPreset(String label) async{playerPresets.remove(label);await prefs.setString('playerPresets',jsonEncode(Map<String,List<String>>.of(playerPresets)));}
   final recentGames = <int>[].obs;
   int ruleVariant(int id)=>prefs.getInt('ruleVariant.$id')??0;
   Future<void> saveRuleVariant(int id,int variant)=>prefs.setInt('ruleVariant.$id',variant).then((_){});

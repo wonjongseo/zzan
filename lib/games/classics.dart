@@ -65,14 +65,15 @@ class _ClassicGameState extends GameState<ClassicGame> {
   Widget rhythmOptions()=>Column(children:[
     Text('$bpm BPM'),
     Slider(min:50,max:160,divisions:22,value:bpm.toDouble(),onChanged:(v)=>refresh(()=>bpm=v.round())),
-    if(ctx.game.id==7)SwitchListTile(title:Text(tx('정밀 박자 판정','拍の精密判定','Precise rhythm scoring')),subtitle:Text(tx('앞에서부터 반 박자마다 한 번씩 터치','最初から半拍ごとに1回タップ','Tap each half-beat from the start')),value:strictRhythm,onChanged:(v)=>refresh(()=>strictRhythm=v)),
+    if(ctx.game.id==7)SwitchListTile(title:Text(tx('정밀 박자 판정','拍の精密判定','Precise rhythm scoring')),subtitle:Text(tx('준비 1박자 뒤 첫 칸부터 반 박자마다 한 번씩 터치','準備1拍の後、最初から半拍ごとに1回タップ','One count-in beat, then tap the first slots at half-beat intervals')),value:strictRhythm,onChanged:(v)=>refresh(()=>strictRhythm=v)),
   ]);
   void strawberryTap(){
     if(!rhythm.running||!started)return;
     tap();refresh((){
       taps++;
       if(strictRhythm){
-        final time=rhythm.elapsedMicros;
+        final time=rhythm.elapsedMicros-grid.at(1);
+        if(time < -100000){rhythmErrors++;return;}
         final slot=grid.nearest(time);
         if(slot<0||slot>=number||!grid.matches(time,slot)||!hitSlots.add(slot))rhythmErrors++;
       }
@@ -81,7 +82,8 @@ class _ClassicGameState extends GameState<ClassicGame> {
   void beatStart() {
     if (started) return;
     refresh(() {started=true;beat=0;hitSlots.clear();rhythmErrors=0;});
-    rhythm.start(grid,(index){refresh(()=>beat=index+1);feedback.emit(FeedbackKind.tick,cue:index==0?'clap':'tick');},beats:4,onDone:() {
+    final precise=ctx.game.id==7&&strictRhythm;
+    rhythm.start(grid,(index){refresh(()=>beat=precise?index-1:index+1);feedback.emit(FeedbackKind.tick,cue:index==0?'clap':'tick');},beats:precise?5:4,divisions:precise?2:1,onDone:() {
       if (ctx.game.id == 7) {
         if (taps == number && (!strictRhythm || (hitSlots.length==number&&rhythmErrors==0))) {
           feedback.emit(FeedbackKind.correct);
@@ -333,9 +335,10 @@ class _ClassicGameState extends GameState<ClassicGame> {
             ),
           ),
           if (started) ...[
-            heading('$beat / 4'),
+            heading(strictRhythm?(beat<=0?tx('준비','準備','Ready'):'$beat / 8'):'$beat / 4'),
+            if(strictRhythm)Wrap(alignment:WrapAlignment.center,spacing:5,children:[for(var i=0;i<8;i++) CircleAvatar(radius:13,backgroundColor:hitSlots.contains(i)?Colors.green:beat==i+1?Colors.amber:Colors.white12,child:Text('${i+1}',style:const TextStyle(color:Colors.white,fontSize:10)))]),
             if(strictRhythm)Text('${hitSlots.length} / $number · ${tx('실수','ミス','Misses')} $rhythmErrors'),
-            action('🍓  $taps', strawberryTap),
+            action('🍓  $taps', strictRhythm&&beat<=0?null:strawberryTap),
           ] else ...[
             rhythmOptions(),
             action(tx('박자 시작', 'リズム開始', 'Start beat'), beatStart),

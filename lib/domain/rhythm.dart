@@ -19,7 +19,7 @@ class RhythmClock {
   bool get running=>_running;
   int get elapsedMicros=>_watch.elapsedMicroseconds;
   void stop(){_timer?.cancel();_timer=null;_watch.stop();_running=false;}
-  void start(BeatGrid grid,void Function(int) onBeat,{int? beats,void Function()? onDone}){
+  void start(BeatGrid grid,void Function(int) onBeat,{int? beats,int divisions=1,void Function()? onDone}){
     stop();_watch..reset()..start();_running=true;
     var last=-1;
     void tick(){
@@ -28,10 +28,10 @@ class RhythmClock {
       if(beats!=null&&elapsed>=grid.at(beats)){
         stop();onDone?.call();return;
       }
-      final beat=grid.indexAt(elapsed);
+      final beat=grid.indexAt(elapsed,divisions:divisions);
       if(beat>last){last=beat;onBeat(beat);}
       if(!_running)return;
-      _timer=Timer(Duration(microseconds:max(1000,grid.at(beat+1)-elapsedMicros)),tick);
+      _timer=Timer(Duration(microseconds:max(1000,grid.at(beat+1,divisions:divisions)-elapsedMicros)),tick);
     }
     tick();
   }

@@ -38,6 +38,8 @@ jobs:
         if: success() || failure()
       - run: flutter build apk --debug --dart-define=ADMOB_TEST_MODE=true
         if: success() || failure()
+      - run: flutter build appbundle --release --dart-define=ADMOB_TEST_MODE=true
+        if: success()
   ios:
     runs-on: macos-latest
     timeout-minutes: 35
@@ -56,7 +58,17 @@ jobs:
           name: pubspec-lock-${{ runner.os }}
           path: pubspec.lock
       - run: xcodebuild -version
+      # A stale AdMob 6.x lock cannot satisfy the upgraded 9.x pod.
+      - run: flutter build ios --config-only --no-codesign
+      - name: Resolve native pods
+        working-directory: ios
+        run: pod install --repo-update
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-pod-lock
+          path: ios/Podfile.lock
       - run: flutter build ios --simulator --debug --dart-define=ADMOB_TEST_MODE=true --verbose
+      - run: flutter build ios --release --no-codesign --dart-define=ADMOB_TEST_MODE=true
       - name: Diagnose Xcode project settings on failure
         if: failure()
         run: |
