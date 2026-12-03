@@ -17,6 +17,8 @@ import '../ui/party_effects.dart';
 import 'party_link.dart';
 import 'party_room.dart';
 import 'party_round.dart';
+import 'invite_qr.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
 String local(dynamic v) {
   if(v is List&&v.length>=3)return tx('${v[0]}','${v[1]}','${v[2]}');
@@ -65,6 +67,9 @@ class _PartyMultiplayerScreenState extends State<PartyMultiplayerScreen> with Wi
     }
     if(!host&&mode!=LinkMode.nearby&&code.text.trim().isEmpty){
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tx('초대 코드를 입력하세요','招待コードを入力','Enter an invite code'))));return;
+    }
+    if(!host&&mode==LinkMode.lan&&!LanInvite.accepts(code.text)){
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(roomError('invalid_invite'))));return;
     }
     final link=switch(mode){LinkMode.lan=>LanPartyLink(),LinkMode.nearby=>NearbyPartyLink()};
     final r=PartyRoom(link,isHost:host,nickname:name);
@@ -147,6 +152,12 @@ class _PartyMultiplayerScreenState extends State<PartyMultiplayerScreen> with Wi
     if(mode!=LinkMode.nearby)TextField(controller:code,maxLength:512,decoration:InputDecoration(labelText:tx('초대 코드','招待コード','Invite code'),suffixIcon:IconButton(icon:const Icon(Icons.content_paste),onPressed:()async{
       final v=await Clipboard.getData(Clipboard.kTextPlain);if(mounted&&v?.text!=null)code.text=v!.text!;
     }))),
+    if(mode==LinkMode.lan) OutlinedButton.icon(onPressed:()async{
+      final invite=await Navigator.push<String>(context,MaterialPageRoute(builder:(_)=>const InviteScanScreen()));
+      if(!mounted||invite==null)return;
+      code.text=invite;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tx('초대 코드를 읽었어요. 방 참가를 누르세요.','招待コードを読み取りました。参加を押してください。','Invite scanned. Tap Join room.'))));
+    },icon:const Icon(Icons.qr_code_scanner),label:Text(tx('QR로 초대 코드 읽기','QRで招待コードを読む','Scan invite QR'))),
     OutlinedButton.icon(onPressed:()=>enter(false),icon:const Icon(Icons.group_add),label:Text(mode==LinkMode.nearby?tx('주변 방 찾기','近くの部屋を探す','Find nearby rooms'):tx('방 참가','参加','Join room'))),
     const SizedBox(height:12),
     Text(tx('비공개 초대 전용 · 참가자끼리 신뢰하는 환경에서 사용하세요.','非公開招待専用・信頼できる仲間と使用してください。','Private invites only. Play with people you trust.'),style:const TextStyle(color:Colors.white60)),
@@ -191,6 +202,8 @@ class _PartyMultiplayerScreenState extends State<PartyMultiplayerScreen> with Wi
           Text('${linkTitle(mode)} · ${r.playerCount}/10'),
           if(r.isHost&&mode!=LinkMode.nearby&&r.invite.isNotEmpty)...[
             const SizedBox(height:8),Text(tx('친구에게 이 코드를 비공개로 보내세요','招待コードを友達に送る','Share this invite privately')),
+            Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:244),child:AspectRatio(aspectRatio:1,child:QrImageView(data:r.invite,backgroundColor:Colors.white,padding:const EdgeInsets.all(12))))),
+            Text(tx('같은 Wi-Fi에서만 사용 · 초대 QR을 공개하지 마세요.','同じWi-Fiでのみ利用・招待QRは公開しないでください。','Same Wi-Fi only · keep this QR private.'),textAlign:TextAlign.center),
             SelectableText(r.invite,maxLines:3),
             OutlinedButton.icon(onPressed:()async{await Clipboard.setData(ClipboardData(text:r.invite));if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tx('복사 완료','コピーしました','Invite copied'))));},icon:const Icon(Icons.copy),label:Text(tx('초대 코드 복사','招待コードをコピー','Copy invite'))),
           ],

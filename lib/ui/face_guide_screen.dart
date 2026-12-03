@@ -57,7 +57,7 @@ class _FaceGuideScreenState extends State<FaceGuideScreen> with WidgetsBindingOb
       SegmentedButton<bool>(segments:[ButtonSegment(value:true,label:Text(tx('빠른 규칙','簡単ルール','Quick rules'))),ButtonSegment(value:false,label:Text(tx('동작 시범','動作の見本','Demo')))],selected:{quick},onSelectionChanged:(values){stop();setState(()=>quick=values.first);}),
       if(quick) ...[for(var i=0;i<guide.steps.length;i++) Card(child:Padding(padding:const EdgeInsets.all(15),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(labels[i],style:TextStyle(fontWeight:FontWeight.bold,color:Theme.of(context).colorScheme.primary)),const SizedBox(height:5),Text(guide.steps[i],style:const TextStyle(fontSize:17,height:1.5))])))],
       if(!quick) Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(children:[
-        FaceDemo(id:widget.game.id,frame:frame,reduced:fx?.settings.reduced.value??false),
+        Semantics(label:guide.frameAt(widget.game.id,frame),child:FaceDemo(id:widget.game.id,frame:frame,reduced:fx?.settings.reduced.value??false)),
         const SizedBox(height:18),
         SizedBox(height:90,child:Center(child:AnimatedSwitcher(duration:const Duration(milliseconds:250),child:Text(guide.frameAt(widget.game.id,frame),key:ValueKey(frame),textAlign:TextAlign.center,style:const TextStyle(fontSize:26,fontWeight:FontWeight.bold))))),
         Row(mainAxisAlignment:MainAxisAlignment.center,children:[

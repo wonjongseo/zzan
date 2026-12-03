@@ -23,7 +23,7 @@ class PrivacyScreen extends StatelessWidget {
       const SelectableText(supportEmail),
       const SizedBox(height:24),
       OutlinedButton.icon(icon:const Icon(Icons.delete_outline),label:Text(tx('저장된 파티 데이터 삭제','保存したパーティーデータを削除','Delete saved party data')),onPressed:()async{
-        final yes=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:Text(tx('저장 데이터를 삭제할까요?','保存データを削除しますか？','Delete saved data?')),content:Text(tx('이름, 기록, 즐겨찾기, 최근 게임, 사용자 카드와 저장된 세션이 삭제됩니다. 광고 동의와 일반 설정은 유지됩니다.','名前、記録、お気に入り、最近のゲーム、カード、セッションを削除。広告同意と設定は維持。','Deletes names, history, favorites, recent games, custom cards and saved sessions. Ad consent and general settings remain.')),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tx('취소','キャンセル','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tx('삭제','削除','Delete')))]));
+        final yes=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:Text(tx('저장 데이터를 삭제할까요?','保存データを削除しますか？','Delete saved data?')),content:Text(tx('이름, 기록, 즐겨찾기, 최근 게임, 사용자 카드, 변형 규칙과 저장된 세션이 삭제됩니다. 광고 동의와 일반 설정은 유지됩니다.','名前、記録、お気に入り、最近のゲーム、カード、アレンジ、セッションを削除。広告同意と設定は維持。','Deletes names, history, favorites, recent games, custom cards, house rules and saved sessions. Ad consent and general settings remain.')),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tx('취소','キャンセル','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tx('삭제','削除','Delete')))]));
         if(yes==true){await settings.clearPartyData();if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tx('삭제 완료','削除完了','Deleted'))));}
       }),
     ])));
