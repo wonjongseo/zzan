@@ -19,7 +19,7 @@ flutter devices
 flutter run
 ```
 
-지원 기본값은 Android API 23 이상(Flutter 및 각 플러그인의 실제 최솟값 적용), iOS 15 이상, 세로 화면입니다. 양 플랫폼의 스토어 앱 식별자는 `com.wonjongseo.zzan`입니다. Android Kotlin 소스 namespace는 기존 `com.zzan.zzan`을 유지합니다.
+지원 기본값은 Android API 23 이상(Flutter 및 각 플러그인의 실제 최솟값 적용), iOS 15 이상, 세로·가로 적응형 화면입니다. 양 플랫폼의 스토어 앱 식별자는 `com.wonjongseo.zzan`입니다. Android Kotlin 소스 namespace는 기존 `com.zzan.zzan`을 유지합니다.
 
 ## Android 빌드 확인 및 다국어
 
@@ -50,7 +50,7 @@ Flutter에서 생성된 워크스페이스를 열고 실제 iPhone을 선택합�
 
 ## 광고
 
-Debug/Profile은 Google 공식 테스트 광고, Release는 등록된 ZZAN 광고 단위로 UMP 동의 확인 후 광고를 요청합니다. 앱 ID와 광고 단위 ID는 양 플랫폼에 기본값으로 설정되어 있습니다. 별도 빌드 플래그 없이 출시 빌드가 가능합니다.
+Debug/Profile은 Google 공식 테스트 광고, Release는 등록된 ZZAN 광고 단위로 UMP 동의 확인 후 광고를 요청합니다. 전면광고는 세션 종료에만 최소 30분 간격으로 표시합니다. 앱 ID와 광고 단위 ID는 양 플랫폼에 기본값으로 설정되어 있습니다. 별도 빌드 플래그 없이 출시 빌드가 가능합니다.
 
 - 출시 형태에서 테스트 광고 확인: `flutter run --release --dart-define=ADMOB_TEST_MODE=true`
 - 광고 요청 비활성화(Release): `flutter run --release --dart-define=ADMOB_LIVE_MODE=false --dart-define=ADMOB_TEST_MODE=false`
@@ -64,7 +64,7 @@ flutter build appbundle --release
 flutter build ipa --release
 ```
 
-위 명령만으로 출시 준비가 끝나는 것은 아닙니다. Android 정식 서명 설정(현재 개발용 debug 서명), iOS 배포 인증서/프로비저닝, 실기기 QA 및 스토어 계정 설정이 필요합니다. 자세한 절차는 출시 체크리스트를 참조하세요.
+위 명령만으로 출시 준비가 끝나는 것은 아닙니다. Android 정식 서명 설정(아래 key.properties, 미설정 시 미서명), iOS 배포 인증서/프로비저닝, 실기기 QA 및 스토어 계정 설정이 필요합니다. 자세한 절차는 출시 체크리스트를 참조하세요.
 
 ## 소스 구성
 
@@ -87,3 +87,10 @@ flutter build ipa --release
 - **연습**은 실제 게임 엔진을 사용하며, 가상의 참가자와 별도 상태로 실행됩니다. 기록, 세션 점수, 광고 완료에 반영되지 않습니다.
 - 지원되는 11개 게임의 도전 난이도를 선택할 수 있습니다. 라운드 결과 캐릭터, 연승/역전 카드, 폭탄·룰렛·병뚜껑·주령구·컵 연출이 개선되었습니다.
 - 실제 기기에서 햅틱·음향·음성 출력 및 터치 반응 검증은 출시 전 필수입니다.
+
+
+## P0/P1 개선 및 빌드
+- 홈에서 인원·시간·난이도·분위기를 선택하고 대면 게임을 추천받을 수 있습니다. 대면 가이드 35종, 디지털 가이드 50종을 등록 없이 열 수 있습니다. 실제 게임 시작과 앱 변형 플레이는 구분됩니다.
+- 홈 → 박자·타이머: 50~160 BPM 및 구호 음성 연습, 5~90초 타이머. 설정 → 내 콘텐츠에서 질문·제시어·미션 추가. 중단된 단일 기기 세션은 홈에서 완료된 라운드 경계부터 복구합니다.
+- Android 출시 서명: `android/key.properties`에 storeFile(절대 경로 또는 android 기준 상대 경로), storePassword, keyAlias, keyPassword를 설정합니다. 파일과 키는 Git에 포함하지 않습니다. 키 미설정 시 unsigned release이며 실기기 설치용은 debug를 사용합니다. iOS 서명은 Xcode에서 설정합니다.
+- [P0/P1 구현 및 미검증 목록](docs/P0_P1_STATUS.md)

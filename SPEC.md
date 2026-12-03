@@ -221,7 +221,7 @@ AdMob이 주요 수익 모델이다. 다만 사용자 체류와 광고 정책을
 | 게임 31~40 | 비밀 카드 전달, 라이어, 마피아, 투표/예측/블러핑 | 실제 참가자 그룹과 규칙·동점 및 정보 노출 QA |
 | 게임 41~50 | 질문·선택·협동, 단어 입력, 제한시간, 팀 몸짓, 그림 전달 | 카드 콘텐츠 확장, 언어별 검수, 실제 모임 테스트 |
 | 플레이 모드 | 개별/랜덤/파티/토너먼트/균형 팀/커플/커스텀 | 한 기기 순차 진행; 토너먼트 두 사람씩 단일 탈락, 동점 재경기 |
-| 홈/저장 | 카탈로그, 이름/색, 즐겨찾기, 검색/카테고리, 세션 기록 및 삭제 | 소요 시간/난이도 필터, 세션 중간 복구, 프리셋 확장은 미구현 |
+| 홈/저장 | 카탈로그, 이름/색, 즐겨찾기, 검색/카테고리, 세션 기록 및 삭제 | 인원/시간/난이도/분위기 필터·최근 게임·라운드 경계 복구 구현; 실기기 검증 및 프리셋 확대 |
 | 연출 | 다크+라임 테마, 50종 자체 벡터 일러스트, 마스코트, 150단계 게임 설명(3개 언어), 10개 피드백 이벤트, 결과 파티클/진입·카드 뒤집기/폭탄 박동/주사위, iOS·Android 네이티브 WAV 재생과 햅틱, 설정 테스트 | 실제 소리 지연, 기기별 촉감, 60fps, 성능·언어·접근성 실기기 QA |
 | 광고 | UMP 동의 확인 및 개인정보 설정, 홈/카탈로그 배너, 세션 종료 전면광고, 등록된 앱 ID와 실광고 단위 ID, 공식 테스트 광고 단위 ID | 실기기 광고 노출, 동의 메시지/지역별 적용 및 노출 정책 확인 |
 | 출시 | Android와 iOS 플랫폼 프로젝트, 아이콘, 버전, 가이드 | 스토어 제출·서명·계정·실기기 빌드 및 테스트는 별도 |
@@ -231,10 +231,10 @@ AdMob이 주요 수익 모델이다. 다만 사용자 체류와 광고 정책을
 
 - 배포 후보 카탈로그에는 50종의 플레이 코드가 포함된다. 테스트로 화면 진입을 확인하는 것과 모든 게임의 전체 규칙·실기기 품질을 검증하는 것은 다르다.
 - 세션 점수: 승자 3점, 패자 0점, 그 외 1점. 동점 최고점 참가자는 공동 승자, 건너뛴 라운드는 점수 없음.
-- 참가자 2~10명, 각 게임 최소 인원은 lib/domain/catalog.dart를 기준으로 한다. 단일 기기, 세로 화면. 팀 대항전은 4/6/8/10명. 커플 모드는 2명 호환 게임만.
+- 참가자 2~10명, 각 게임 최소 인원은 lib/domain/catalog.dart를 기준으로 한다. 단일 기기 및 가로/세로 적응형 화면. 팀 대항전은 4/6/8/10명. 커플 모드는 2명 호환 게임만.
 - 앱을 백그라운드로 보내면 진행 타이머/센서/피드백을 정리하고 중단 안내 후 라운드를 종료할 수 있다. 진행 중 임의의 시간 판정 재개는 지원하지 않는다.
 - 신규 설치 시 기본 BGM 켜짐(35%). 기존 저장값 유지. 무진동·무음 플레이 가능. 음성/동작의 실제 인식은 하지 않고 보조 게임에서 사람의 확인으로 처리.
-- Debug/Profile은 공식 테스트 광고 사용. Release는 등록된 플랫폼 앱 ID와 광고 단위 ID를 기본 사용하고 UMP 허용 시에만 실제 광고 요청. 테스트 모드 또는 라이브 비활성화 플래그 지원. 첫 2개 완료 세션 보호, 3회차 이후 세션 종료 시에만 전면광고(10분 쿨다운), 로드 실패 시 건너뜀. 기본 광고는 게임 중 노출하지 않음.
+- Debug/Profile은 공식 테스트 광고 사용. Release는 등록된 플랫폼 앱 ID와 광고 단위 ID를 기본 사용하고 UMP 허용 시에만 실제 광고 요청. 테스트 모드 또는 라이브 비활성화 플래그 지원. 첫 2개 완료 세션 보호, 3회차 이후 세션 종료 시에만 전면광고(30분 쿨다운), 로드 실패 시 건너뜀. 기본 광고는 게임 중 노출하지 않음.
 - 양 플랫폼 스토어 앱 식별자는 com.wonjongseo.zzan으로 확정. Android Kotlin namespace는 기존 com.zzan.zzan 유지.
 - 출시 절차, 실광고 및 배포 설정은 README.md와 docs/RELEASE_CHECKLIST.md에 관리한다.
 
@@ -253,7 +253,7 @@ AdMob이 주요 수익 모델이다. 다만 사용자 체류와 광고 정책을
 - 게임 17: 화면 좌우 번갈아 플릭(6초, 유효 방향 전환만 득점), 센서 선택은 유지. 게임 20: 슬라이더 제거, 공 직접 드래그·센서 제어와 시간별 드리프트, 중앙 누적 시간 판정.
 - 게임 21: 손가락 플릭 방향/속도에 반응하는 룰렛 회전·감속·톱니 음향. 무작위 당첨은 제스처와 독립이며 양방향 최종 화살표 정합성 유지. 간편 회전 버튼은 보조 수단.
 - 게임 27: 병뚜껑 시작 영역에서 위로 플릭. 화면 크기로 정규화한 거리·방향·속도 → 목표와의 2차원 착지 오차(낮을수록 좋음), 감속·회전·충돌음과 1인 1발사. 짧은 탭·아래쪽·취소 제스처는 무효.
-- 게임 28: 주령구를 직접 튕기면 굴림 연출과 무작위 1~14면 공개. 간편 굴리기 유지. 게임 30: 컵 누름 3ml, 120ms당 1ml 증가(최대 12ml), 손을 떼어 물 추가 확정, 취소는 무효. 물소리·침몰 효과음.
+- 게임 28: 주령구를 직접 튕기면 굴림 연출과 무작위 1~14면 공개. 간편 굴리기 유지. 게임 30: 컵 누름 3ml, 120ms당 1ml 증가(당시 12ml 제한, 현재 폐지), 손을 떼어 물 추가 확정, 취소는 무효. 물소리·침몰 효과음.
 - 게임 24 멀티터치 추첨, 게임 48 그림 전달도 비스크롤 조작판으로 분리. 그림 좌표는 해상도 독립 정규화. 제스처 화면은 세로 스크롤과 입력 경쟁 방지. 답 선택·투표·숫자 선택 등 정밀 판단용 버튼은 유지.
 - 자체 제작 음원: PCM WAV 효과음 39종(기본 10, 반복 변형 7, 게임 전용 13, 기억력 음계 9), 스테레오 BGM M4A 5곡(레트로/아케이드/그루브/미스터리/칠). 합성 원본과 생성 도구 포함; 외부 음원 불필요. 10개 기존 촉각의 의미는 유지, 게임별 효과음 매핑·반복 변주·종료 팬페어, 오디오 별도 볼륨. BGM 자동 카테고리 선택 또는 설정에서 고정·6초 미리듣기. 숨은 타이머 게임 16은 BGM 금지로 시간 힌트 제거.
 - iOS AVAudioPlayer, Android SoundPool/MediaPlayer로 자체 WAV/M4A 프리로드/재생; 중요 이벤트 음향 우선순위 및 오래된 Android 대기 효과음 폐기. 네이티브 빌드/실기기 재생 품질 확인 필요.
@@ -335,8 +335,8 @@ AdMob이 주요 수익 모델이다. 다만 사용자 체류와 광고 정책을
 
 
 ## Face-to-face guide first
-- Home suggests a classic game without participant registration. Ten classic games have separate Korean/Japanese/English face-to-face guides, animated sequence examples and optional phone variants. Traditional rules may vary by group; no compulsory drinking.
-- Other existing digital games remain available. Digital rules must be labelled as phone variants. More face-to-face guides and gesture-specific illustrations remain follow-up work.
+- Home suggests a classic game without participant registration. 35 suitable games have separate Korean/Japanese/English face-to-face guides, animated sequence examples and optional phone variants. Traditional rules may vary by group; no compulsory drinking.
+- Other existing digital games remain available. Digital rules must be labelled as phone variants. Gesture demonstrations are enhanced; exact pose/rhythm and translations require human review.
 - Floating cup: remove 12 ml turn cap; retain hidden sinking threshold and 100 ml absolute virtual capacity. Local and multiplayer validation allow up to 100 ml per input. Full capacity auto-commits; ordinary release commits a turn.
 
 
@@ -356,5 +356,16 @@ Preserve the original lime and lavender ZZ marks and dark inner background. Remo
 - App identifier (Android applicationId and iOS bundle ID): `com.wonjongseo.zzan`.
 - Android app: `ca-app-pub-9712392194582442~3779834920`; banner: `ca-app-pub-9712392194582442/8892560800`; interstitial: `ca-app-pub-9712392194582442/6932164768`.
 - iOS app: `ca-app-pub-9712392194582442~3352012402`; banner: `ca-app-pub-9712392194582442/1679838084`; interstitial: `ca-app-pub-9712392194582442/5427511405`.
-- Debug/Profile defaults to official test ad units. Release defaults to live ads only after consent permits requests; explicit test mode takes precedence. No change to placement or interstitial frequency (3 completed sessions minimum, 10-minute cooldown). Actual serving, consent, store linkage and real-device builds remain unverified.
+- Debug/Profile defaults to official test ad units. Release defaults to live ads only after consent permits requests; explicit test mode takes precedence. Placement retained; superseded by the 30-minute interstitial cooldown in release readiness. Actual serving, consent, store linkage and real-device builds remain unverified.
 - Android applicationId change from com.zzan.zzan means earlier installs are separate apps and app-private data is not automatically migrated. Existing Kotlin namespace and channels retained.
+
+
+## P0/P1 release-readiness (2026-12-03)
+- Product direction: face-to-face first. 35 of 50 games (#1–10, #25–27, #29–30, #31–50) have independent three-step Korean/Japanese/English physical-play guides; all 50 digital guides can be opened without creating players. The other 15 remain device-centered. References for common Korean rules: https://hanpangaja.com/rules/ , https://kvillage.jp/school/tachikawa/blog/288832/ , https://10mag.com/10-korean-drinking-games-you-have-to-try/ . Rules are independently written, house variants are labelled and drinking is optional.
+- Discovery: participant count, estimated 2/5/10 min, estimated difficulty and mood, face-to-face, favorites, recent history and filtered random suggestion avoiding recent games when possible. Duration/difficulty are editorial estimates, not measurements.
+- Animated pose/hand sequences, hand stack, clapping, pointing, rabbit/carrot, sinking cup; generic card/role illustrations for other games. Finite playback, manual steps, device TTS, tempo, reduced motion. Metronome 50–160 BPM, timer presets 5–90 seconds and chants. Native installed voices only; exact rhythmic synchronization is not certified. House-rule choices for appropriate real-world games, separate from digital difficulty.
+- Local custom questions/words/missions (up to 100 each); additional three-language built-in prompts. Custom content is used in the applicable single-device games, not automatically translated or sent to multiplayer rooms. Recent history and round-boundary checkpoints restore players, queue, round, scores, streaks and tournament bracket; an interrupted round restarts. No active secrets/timers/remote sessions are serialized.
+- Android/iOS landscape allowed; compact navigation, scroll-safe filters, bounded content width, wide gesture board split, inactive tab ticker suppression and repaint isolation. Actual device layouts/performance remain unverified.
+- Game fixes: distinct rhythm targets, duplicate floor draw prevented, timer ticks account for delayed callbacks, Japanese word ending in ん/ン loses, simultaneous network nunchi window retained, floating cup visual descent and splash with 100ml absolute capacity (not 12ml per turn). Preserve all other game modes.
+- AdMob production IDs unchanged; 30-minute cooldown, UMP recheck on consent change and session completion, no in-game interstitial. Android optional release signing via ignored key.properties; no debug-key fallback for unsigned release. iOS provisioning remains external. In-app localized privacy information and deletion of saved party data. EOS disabled by default; no metered fallback.
+- Validation: regression test source for guide coverage, discovery, session restoration, cup, multiplayer edge case, drawing and local-data deletion. SDK and real-device builds are not available in the editing environment; no successful Flutter analyzer/test or signed-release claim. Manual translation/rule review, gesture tuning, accessibility/performance measurements, store consent and publication remain release gates. See docs/P0_P1_STATUS.md.

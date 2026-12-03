@@ -146,7 +146,7 @@ class TutorialScene extends CustomPainter {
         break;
       case 5:
         players(active:stage>0?1:-1);
-        for(var i=0;i<2;i++) box(148+i*16.0,26.0-(stage==1?beat%2*5.0:0.0),10,30,accent,radius:5);
+        for(var i=0;i<2;i++) box(143+i*22.0,87.0-(stage==1?beat%2*5.0:0.0),12,18,accent,radius:5);
         for(final x in [65.0,255.0]) {
           line(Offset(x-15,119),Offset(x+(stage==1?beat%2*5.0:0.0),97),Colors.orangeAccent,8);
           line(Offset(x-15,119),Offset(x-21,127),green,4);

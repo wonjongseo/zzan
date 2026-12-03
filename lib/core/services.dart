@@ -8,6 +8,7 @@ import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../domain/game.dart';
+import '../domain/session_checkpoint.dart';
 import 'audio_palette.dart';
 import 'l10n.dart';
 
@@ -22,6 +23,25 @@ class AppSettings extends GetxController with WidgetsBindingObserver {
   final favorites = <int>{}.obs;
   final history = <Map<String, dynamic>>[].obs;
   final savedNames = <String>[].obs;
+  final recentGames = <int>[].obs;
+  final checkpoint = Rxn<SessionCheckpoint>();
+  Future<void> saveCheckpoint(SessionCheckpoint? value) async {
+    checkpoint.value=value;
+    if(value==null){await prefs.remove('sessionCheckpoint');}else{await prefs.setString('sessionCheckpoint',jsonEncode(value.toJson()));}
+  }
+  final customQuestions = <String>[].obs;
+  final customWords = <String>[].obs;
+  final customMissions = <String>[].obs;
+  void played(int id) {
+    recentGames.remove(id);
+    recentGames.insert(0,id);
+    if(recentGames.length>20) recentGames.removeLast();
+    prefs.setStringList('recentGames',recentGames.map((v)=>'$v').toList());
+  }
+  void saveContent(String key,RxList<String> field,List<String> values) {
+    field.assignAll(values.map((v)=>v.trim()).where((v)=>v.isNotEmpty&&v.length<=120).toSet().take(100));
+    prefs.setStringList(key,field.toList());
+  }
   @override
   void onInit() {
     super.onInit();
@@ -37,8 +57,13 @@ class AppSettings extends GetxController with WidgetsBindingObserver {
     strength.value = prefs.getDouble('strength') ?? 1;
     volume.value = prefs.getDouble('volume') ?? .75;
     musicVolume.value = prefs.getDouble('musicVolume') ?? .35;
-    favorites.addAll((prefs.getStringList('favorites') ?? []).map(int.parse));
+    favorites.addAll((prefs.getStringList('favorites') ?? []).map(int.tryParse).whereType<int>().where((v)=>v>=1&&v<=50));
     savedNames.assignAll(prefs.getStringList('names') ?? []);
+    recentGames.assignAll((prefs.getStringList('recentGames')??[]).map(int.tryParse).whereType<int>().where((id)=>id>=1&&id<=50).take(20));
+    customQuestions.assignAll(prefs.getStringList('customQuestions')??[]);
+    customWords.assignAll(prefs.getStringList('customWords')??[]);
+    customMissions.assignAll(prefs.getStringList('customMissions')??[]);
+    try{checkpoint.value=SessionCheckpoint.parse(jsonDecode(prefs.getString('sessionCheckpoint')??'null'));}catch(_){}
     try {
       history.assignAll(
         (jsonDecode(prefs.getString('history') ?? '[]') as List).map(
@@ -103,13 +128,15 @@ class AppSettings extends GetxController with WidgetsBindingObserver {
     prefs.setStringList('names', names);
   }
 
-  void record(
+  Future<void> record(
     List<Player> players,
     Map<int, int> scores,
     int rounds,
-    String mode,
-  ) {
+    String mode, {String? sessionId}
+  ) async {
+    if(sessionId!=null&&history.any((r)=>r['sessionId']==sessionId))return;
     history.insert(0, {
+      if(sessionId!=null)'sessionId':sessionId,
       'date': DateTime.now().toIso8601String(),
       'mode': mode,
       'rounds': rounds,
@@ -118,9 +145,13 @@ class AppSettings extends GetxController with WidgetsBindingObserver {
           .toList(),
     });
     if (history.length > 100) history.removeLast();
-    prefs.setString('history', jsonEncode(history));
+    await prefs.setString('history', jsonEncode(history));
   }
 
+  Future<void> clearPartyData() async {
+    history.clear();savedNames.clear();favorites.clear();recentGames.clear();customQuestions.clear();customWords.clear();customMissions.clear();checkpoint.value=null;
+    for(final key in ['history','names','favorites','recentGames','customQuestions','customWords','customMissions','sessionCheckpoint']){await prefs.remove(key);}
+  }
   void clearHistory() {
     history.clear();
     prefs.remove('history');

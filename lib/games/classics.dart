@@ -50,7 +50,8 @@ class _ClassicGameState extends GameState<ClassicGame> {
       kana[rng.nextInt(kana.length)],
       letters[rng.nextInt(letters.length)],
     );
-    targets = [rng.nextInt(players.length), rng.nextInt(players.length)];
+    final order=List.generate(players.length,(i)=>i)..shuffle(rng);
+    targets = order.take(2).toList();
   }
 
   void beatStart() {
@@ -282,7 +283,7 @@ class _ClassicGameState extends GameState<ClassicGame> {
               });
             }),
           ] else
-            action(tx('층 뽑기', '階を引く', 'Draw floor'), () {
+            action(tx('층 뽑기', '階を引く', 'Draw floor'), reveal?null:() {
               final index = rng.nextInt(stack.length);
               refresh(() {
                 reveal = true;

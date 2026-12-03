@@ -99,6 +99,11 @@ class SessionScores {
   Set<int> lastStreak = {};
   int? lastComeback;
   int? _lastUniqueLeader;
+  void restore(Map<int,int> savedScores,Map<int,int> savedStreaks,int completedRounds){
+    for(final id in scores.keys.toList()){scores[id]=savedScores[id]??0;streaks[id]=savedStreaks[id]??0;}
+    _settled.addAll(List.generate(completedRounds,(i)=>i));
+    _lastUniqueLeader=uniqueLeader;
+  }
   int? get uniqueLeader {
     if (scores.isEmpty) return null;
     final best = scores.values.reduce((a,b) => a>b?a:b);

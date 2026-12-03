@@ -94,7 +94,7 @@ class AdService extends GetxService {
       adLoadCallback: InterstitialAdLoadCallback(
         onAdLoaded: (ad) {
           _loading = false;
-          _interstitial = ad;
+          if(available.value){_interstitial = ad;}else{ad.dispose();}
         },
         onAdFailedToLoad: (_) {
           _loading = false;
@@ -104,12 +104,14 @@ class AdService extends GetxService {
   }
 
   Future<void> completedSession() async {
+    if (!available.value) return;
+    if (!testMode && !await ConsentInformation.instance.canRequestAds()) return;
     _completed++;
     await prefs.setInt('adSessions', _completed);
     if (_completed < 3 ||
         (_lastShown != null &&
             DateTime.now().difference(_lastShown!) <
-                const Duration(minutes: 10))) {
+                const Duration(minutes: 30))) {
       loadInterstitial();
       return;
     }
@@ -145,7 +147,13 @@ class AdService extends GetxService {
   Future<void> privacyOptions() async {
     if (!supported || testMode) return;
     try {
-      ConsentForm.showPrivacyOptionsForm((_) {});
+      ConsentForm.showPrivacyOptionsForm((_) async {
+        try {
+          if(!await ConsentInformation.instance.canRequestAds()){
+            available.value=false;_interstitial?.dispose();_interstitial=null;
+          } else if(!available.value){await initialize();}
+        }catch(_){}
+      });
     } catch (_) {}
   }
 }
@@ -170,7 +178,7 @@ class _SafeBannerState extends State<SafeBanner> {
       request: const AdRequest(),
       listener: BannerAdListener(
         onAdLoaded: (_) {
-          if (mounted) setState(() => loaded = true);
+          if (mounted) {setState(() => loaded = true);}else{ad?.dispose();ad=null;}
         },
         onAdFailedToLoad: (a, e) {
           a.dispose();

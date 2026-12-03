@@ -13,7 +13,7 @@ const tutorialScripts = <int, TutorialScript>{
   2: TutorialScript('27부터 내 차례.|28·29·30을 선택해요.|31을 누른 사람이 패배.', '27の次は自分の番。|28・29・30を選ぶ。|31を選んだ人が負け。', 'Your turn after 27.|Choose 28, 29, 30.|The next player takes 31 and loses.'),
   3: TutorialScript('각자 이름 버튼을 찾아요.|한 번씩 눈치껏 터치!|동시 입력 또는 마지막 사람이 패배.', '自分のボタンを確認。|タイミングを見て1回タップ！|同時押し・最後の人が負け。', 'Find your own button.|Tap once at the right moment!|Simultaneous taps or the last player lose.'),
   4: TutorialScript('손을 한 번씩 쌓아요.|각자 두 번씩 완료하면 층 추첨.|뽑힌 층의 손 주인 선정.', '順番に手を重ねる。|2回ずつ積んだら抽選。|選ばれた階の手の持ち主。', 'Stack one hand at a time.|After two each, draw a floor.|The drawn hand’s owner is selected.'),
-  5: TutorialScript('가운데는 토끼, 양옆은 당근.|4박자에 맞춰 귀와 먹는 동작!|모두 성공이면 다음 차례.', '中央はウサギ、両隣はニンジン。|4拍で耳と食べる動作！|全員成功なら次へ。', 'Rabbit in the middle, carrots at the sides.|Mime ears and eating for four beats.|Everyone correct? Continue.'),
+  5: TutorialScript('가운데는 토끼, 양옆은 당근.|4박자에 맞춰 입 앞 손동작과 당근 동작!|모두 성공이면 다음 차례.', '中央はウサギ、両隣はニンジン。|4拍で口元の手とニンジンの動作！|全員成功なら次へ。', 'Rabbit in the middle, carrots at the sides.|Move hands near the mouth and mime eating for four beats.|Everyone correct? Continue.'),
   6: TutorialScript('지목할 두 사람을 확인.|같은 사람을 가리키면 함께 동작.|친구들과 성공 여부를 판정.', '指名された2人を確認。|同じ人を指したら一緒に動作。|みんなで判定。', 'Check the two called players.|Point at the same person? Gesture together.|Judge the result together.'),
   7: TutorialScript('목표 횟수는 3번.|4초 안에 정확히 세 번 터치.|3/3이면 다음 사람!', '目標は3回。|4秒以内に3回タップ。|3/3なら次へ！', 'Target: three taps.|Tap exactly three times in four seconds.|3/3 passes the turn!'),
   8: TutorialScript('이름 A, 반복 횟수 2번.|4박자 안에 A, A를 말해요.|친구들이 성공을 판정.', '名前A、2回。|4拍でA、Aと言う。|みんなで成功を判定。', 'Name A, repeat twice.|Say A, A within four beats.|Friends judge the call.'),

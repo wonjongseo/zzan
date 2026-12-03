@@ -36,6 +36,10 @@ class _ConversationGameState extends GameState<ConversationGame> {
     tx('오늘 음악을 들었다', '今日音楽を聴いた', 'Listened to music today'),
     tx('산책을 좋아한다', '散歩が好き', 'Likes walks'),
     tx('요리하는 것을 좋아한다', '料理が好き', 'Likes cooking'),
+    tx("오늘 물을 마셨다", "今日水を飲んだ", "Drank water today"),
+    tx("사진 찍기를 좋아한다", "写真が好き", "Likes taking photos"),
+    tx("바다를 좋아한다", "海が好き", "Likes the sea"),
+    tx("퍼즐을 좋아한다", "パズルが好き", "Likes puzzles"),
   ];
   List<String> get questions => [
     tx('최근 가장 즐거웠던 일은?', '最近一番楽しかったことは？', 'What was a recent highlight?'),
@@ -44,6 +48,17 @@ class _ConversationGameState extends GameState<ConversationGame> {
     tx('배우고 싶은 취미는?', 'やりたい趣味は？', 'A hobby you want to learn?'),
     tx('최근 좋아한 영화는?', '最近好きな映画は？', 'A movie you enjoyed?'),
     tx('어릴 적 꿈은?', '子どもの頃の夢は？', 'Your childhood dream?'),
+    tx("요즘 가장 자주 듣는 음악은?", "最近よく聴く音楽は？", "What music have you listened to lately?"),
+    tx("다시 가고 싶은 장소는?", "また行きたい場所は？", "Where would you revisit?"),
+    tx("하루를 자유롭게 보내면?", "自由な一日なら何をする？", "How would you spend a free day?"),
+    tx("추천하고 싶은 책은?", "おすすめの本は？", "A book you'd recommend?"),
+    tx("최근 배운 것은?", "最近学んだことは？", "What have you learned lately?"),
+    tx("좋아하는 계절과 이유는?", "好きな季節と理由は？", "Favorite season and why?"),
+    tx("좋아하는 간식은?", "好きなおやつは？", "Favorite snack?"),
+    tx("만들고 싶은 것은?", "作ってみたいものは？", "What would you like to make?"),
+    tx("기억에 남는 풍경은?", "印象に残る景色は？", "A memorable view?"),
+    tx("가보고 싶은 박물관은?", "行きたい博物館は？", "A museum you'd visit?"),
+    ...feedback.settings.customQuestions,
   ];
   List<List<String>> get pairs => [
     [tx('바다', '海', 'Beach'), tx('산', '山', 'Mountains')],
@@ -65,6 +80,11 @@ class _ConversationGameState extends GameState<ConversationGame> {
     tx('악기', '楽器', 'Instruments'),
     tx('교통수단', '乗り物', 'Transport'),
     tx('서울 지하철 2호선', '山手線の駅', 'Train stations'),
+    tx("색깔", "色", "Colors"),
+    tx("직업", "職業", "Jobs"),
+    tx("꽃", "花", "Flowers"),
+    tx("가전제품", "家電", "Appliances"),
+    tx("디저트", "デザート", "Desserts"),
   ];
   List<String> get nouns => [
     tx('코끼리', 'ゾウ', 'Elephant'),
@@ -79,11 +99,23 @@ class _ConversationGameState extends GameState<ConversationGame> {
     tx('고양이', '猫', 'Cat'),
     tx('우산', '傘', 'Umbrella'),
     tx('아이스크림', 'アイスクリーム', 'Ice cream'),
+    tx("우주선", "宇宙船", "Spaceship"),
+    tx("수영", "水泳", "Swimming"),
+    tx("해바라기", "ひまわり", "Sunflower"),
+    tx("사자", "ライオン", "Lion"),
+    tx("달팽이", "カタツムリ", "Snail"),
+    tx("빵집", "パン屋", "Bakery"),
+    tx("산책", "散歩", "Walking"),
+    tx("자전거", "自転車", "Bicycle"),
+    tx("기린", "キリン", "Giraffe"),
+    tx("눈사람", "雪だるま", "Snowman"),
+    ...feedback.settings.customWords,
   ];
   @override
   void initState() {
     super.initState();
-    index = rng.nextInt(5);
+    final size=switch(ctx.game.id){41=>conditions.length,42||47=>pairs.length,43=>questions.length,44||50=>topics.length,46||49=>nouns.length,_=>5};
+    index = rng.nextInt(size);
     for (final p in players) {
       values[p.id] = ctx.game.id == 41 ? 5 : 0;
     }
@@ -298,6 +330,7 @@ class _ConversationGameState extends GameState<ConversationGame> {
                 feedback.emit(FeedbackKind.wrong);
                 return;
               }
+              if(id==45&&(v.endsWith('ん')||v.endsWith('ン'))){fail();return;}
               used.add(v);
               last = v;
               input.clear();
@@ -421,8 +454,8 @@ class _ConversationGameState extends GameState<ConversationGame> {
             board: LayoutBuilder(
               builder: (_, box) {
                 Offset normalized(Offset p) => Offset(
-                  (p.dx / box.maxWidth).clamp(0.0, 1.0),
-                  (p.dy / box.maxHeight).clamp(0.0, 1.0),
+                  (p.dx / box.maxWidth).clamp(0.0, 1.0).toDouble(),
+                  (p.dy / box.maxHeight).clamp(0.0, 1.0).toDouble(),
                 );
                 return GestureDetector(
                   key: const ValueKey('draw-relay-arena'),

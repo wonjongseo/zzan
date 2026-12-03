@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/l10n.dart';
 import '../domain/game.dart';
 import '../domain/game_guide.dart';
+import '../domain/party_discovery.dart';
 import 'party_art.dart';
 import 'tutorial_player.dart';
 
@@ -47,6 +48,8 @@ class GameGuideView extends StatelessWidget {
               avatar: Icon(Icons.people_outline, size: 17, color: accent),
               label: Text('${game.minPlayers}–10 ${tx('명', '人', 'players')}'),
             ),
+            Chip(label:Text('~${estimatedMinutes(game.id)} ${tx('분','分','min')}')),
+            Chip(label:Text(difficultyLabel(difficultyOf(game.id)))),
             Chip(
               avatar: Icon(
                 game.assisted ? Icons.groups : Icons.bolt,
