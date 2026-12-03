@@ -22,11 +22,16 @@ jobs:
           java-version: '17'
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.50.1'
+          flutter-version: '3.38.9'
           channel: stable
           cache: true
       - run: flutter --version
       - run: flutter pub get
+      - name: Record resolved dependencies
+        uses: actions/upload-artifact@v4
+        with:
+          name: pubspec-lock-${{ runner.os }}
+          path: pubspec.lock
       # Style/deprecation information is reported, while errors and warnings still fail CI.
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
@@ -40,10 +45,16 @@ jobs:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
         with:
+          flutter-version: '3.38.9'
           channel: stable
           cache: true
       - run: flutter --version
       - run: flutter pub get
+      - name: Record resolved dependencies
+        uses: actions/upload-artifact@v4
+        with:
+          name: pubspec-lock-${{ runner.os }}
+          path: pubspec.lock
       - run: xcodebuild -version
       - run: flutter build ios --simulator --debug --dart-define=ADMOB_TEST_MODE=true --verbose
       - name: Diagnose Xcode project settings on failure

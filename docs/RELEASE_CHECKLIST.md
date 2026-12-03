@@ -62,3 +62,5 @@ ZZAN — 한 대의 스마트폰으로 친구들과 함께 즐기는 50가지 �
 - [ ] [공개 사이트](SITE_PUBLISH.md)·[스토어 문구](STORE_LISTING.md) 운영자 검수 후 게시, 실제 등록 URL/AdMob 인증
 
 - [ ] Re-run both native builds with google_mobile_ads 9.2.0 (Gradle 9 and iOS Swift Package Manager support); check actual ads and consent, no AdMob ID changes. Refresh generated dependency locks with flutter pub get / CocoaPods as applicable before release.
+
+- [ ] Flutter 3.38.9 / Dart 3.10.8 dependency resolution, analyze, tests and both native builds; check generated lock files from CI before release.
