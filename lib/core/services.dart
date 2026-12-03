@@ -22,6 +22,20 @@ class AppSettings extends GetxController with WidgetsBindingObserver {
   final favorites = <int>{}.obs;
   final history = <Map<String, dynamic>>[].obs;
   final savedNames = <String>[].obs;
+  final recentGames = <int>[].obs;
+  final customQuestions = <String>[].obs;
+  final customWords = <String>[].obs;
+  final customMissions = <String>[].obs;
+  void played(int id) {
+    recentGames.remove(id);
+    recentGames.insert(0,id);
+    if(recentGames.length>20) recentGames.removeLast();
+    prefs.setStringList('recentGames',recentGames.map((v)=>'$v').toList());
+  }
+  void saveContent(String key,RxList<String> field,List<String> values) {
+    field.assignAll(values.map((v)=>v.trim()).where((v)=>v.isNotEmpty).toSet().take(100));
+    prefs.setStringList(key,field.toList());
+  }
   @override
   void onInit() {
     super.onInit();
@@ -39,6 +53,10 @@ class AppSettings extends GetxController with WidgetsBindingObserver {
     musicVolume.value = prefs.getDouble('musicVolume') ?? .35;
     favorites.addAll((prefs.getStringList('favorites') ?? []).map(int.parse));
     savedNames.assignAll(prefs.getStringList('names') ?? []);
+    recentGames.assignAll((prefs.getStringList('recentGames')??[]).map(int.tryParse).whereType<int>().where((id)=>id>=1&&id<=50).take(20));
+    customQuestions.assignAll(prefs.getStringList('customQuestions')??[]);
+    customWords.assignAll(prefs.getStringList('customWords')??[]);
+    customMissions.assignAll(prefs.getStringList('customMissions')??[]);
     try {
       history.assignAll(
         (jsonDecode(prefs.getString('history') ?? '[]') as List).map(

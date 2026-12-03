@@ -19,6 +19,9 @@ import 'ui/party_art.dart';
 import 'ui/support_screen.dart';
 import 'ui/face_guide_screen.dart';
 import 'domain/face_guide.dart';
+import 'domain/party_discovery.dart';
+import 'ui/game_guide_view.dart';
+import 'ui/party_tools.dart';
 import 'dart:math' as math;
 import 'ui/party_effects.dart';
 
@@ -107,7 +110,18 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   int tab = 0, category = -1;
   String search = '';
-  bool favoritesOnly = false;
+  bool favoritesOnly = false, faceOnly=false, recentOnly=false;
+  int playerFilter=0, minuteFilter=0;
+  PartyDifficulty difficulty=PartyDifficulty.any;
+  PartyMood mood=PartyMood.any;
+  PartyFilter get filter=>PartyFilter(players:playerFilter,minutes:minuteFilter,difficulty:difficulty,mood:mood,faceOnly:faceOnly);
+  void suggest() {
+    final pool=games.where((g)=>faceGuides.containsKey(g.id)&&filter.matches(g)).toList();
+    if(pool.isEmpty){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tx('조건에 맞는 게임이 없어요. 필터를 바꿔주세요.','条件に合うゲームがありません。','No matching games. Change filters.'))));return;}
+    final fresh=pool.where((g)=>!settings.recentGames.take(5).contains(g.id)).toList();
+    final choices=fresh.isEmpty?pool:fresh;
+    openGuide(choices[math.Random().nextInt(choices.length)]);
+  }
   AppSettings get settings => Get.find<AppSettings>();
   List<String> get categories => [
     tx('한국 술게임', '韓国ゲーム', 'Korean classics'),
@@ -122,7 +136,11 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void openGuide(GameDef game) {
-    if (!faceGuides.containsKey(game.id)) { setup(PlayMode.single, game: game); return; }
+    Get.find<FeedbackService>().stopMusicPreview();
+    if (!faceGuides.containsKey(game.id)) {
+      Get.to(() => Scaffold(appBar:AppBar(title:Text(game.name)),body:SafeArea(child:ListView(padding:const EdgeInsets.all(18),children:[GameGuideView(game:game),FilledButton(onPressed:()=>setup(PlayMode.single,game:game),child:Text(tx('앱으로 플레이','スマホで遊ぶ','Play on phone')))]))));
+      return;
+    }
     Get.to(() => FaceGuideScreen(game: game, onDigital: () => setup(PlayMode.single, game: game)));
   }
 
@@ -278,7 +296,7 @@ class _HomeScreenState extends State<HomeScreen> {
             SizedBox(
               width: double.infinity,
               child: FilledButton.icon(
-                onPressed: () => openGuide(games[math.Random().nextInt(10)]),
+                onPressed: suggest,
                 icon: const Icon(Icons.shuffle),
                 label: Text(tx('랜덤 술게임 추천', 'おすすめゲーム', 'Suggest a party game')),
               ),
@@ -286,14 +304,21 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
       ),
-      const SizedBox(height: 22),
-      Card(child: ListTile(leading: const Icon(Icons.menu_book, color: acid), title: Text(tx('술게임 규칙 바로 보기','ルールをすぐ見る','Browse real-world rules')), onTap: () => setState(() { tab=1; category=0; favoritesOnly=false; search=''; }))),
+      const SizedBox(height: 14),
+      filters(),
+      if(settings.recentGames.isNotEmpty) ...[
+        heading(tx('최근 플레이','最近のゲーム','Recently played')),
+        Wrap(spacing:8,children:[for(final id in settings.recentGames.take(5)) ActionChip(label:Text(games.firstWhere((g)=>g.id==id).name),onPressed:()=>openGuide(games.firstWhere((g)=>g.id==id)))]),
+      ],
+      Card(child: ListTile(leading:const Icon(Icons.music_note),title:Text(tx('박자·타이머','リズム・タイマー','Rhythm & timer')),onTap:()=>Get.to(()=>const PartyToolsScreen()))),
+      const SizedBox(height: 8),
+      Card(child: ListTile(leading: const Icon(Icons.menu_book, color: acid), title: Text(tx('술게임 규칙 바로 보기','ルールをすぐ見る','Browse real-world rules')), onTap: () => setState(() { tab=1; category=-1; faceOnly=true; favoritesOnly=false; recentOnly=false; search=''; }))),
       Card(child: ListTile(leading: const Icon(Icons.shuffle), title: Text(tx('앱으로 랜덤 플레이','スマホでランダムプレイ','Random phone game')), onTap: () => setup(PlayMode.random))),
       heading(tx('함께 즐기는 방법', '遊び方', 'Ways to play')),
       Card(child: ListTile(leading: const Icon(Icons.groups_rounded, color: acid, size: 34), title: Text(tx('각자 휴대폰으로 플레이', '各自のスマホでプレイ', 'Multiplayer on separate phones'), style: const TextStyle(fontWeight: FontWeight.w900)), subtitle: Text(tx('주변 · Wi-Fi · 온라인', '近く · Wi-Fi · オンライン', 'Nearby · Wi-Fi · Online')), trailing: const Icon(Icons.chevron_right), onTap: () { Get.find<FeedbackService>().stopMusicPreview(); Get.to(() => const PartyMultiplayerScreen()); })),
       const SizedBox(height: 10),
       GridView.count(
-        crossAxisCount: 2,
+        crossAxisCount: MediaQuery.sizeOf(context).width>=720?3:2,
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
         mainAxisSpacing: 9,
@@ -371,11 +396,25 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
     ],
   );
+  Widget filters() => ExpansionTile(
+    initiallyExpanded: false,
+    title:Text(tx('인원·시간·분위기 필터','人数・時間・雰囲気','Players · time · mood')),
+    children:[Padding(padding:const EdgeInsets.all(8),child:Wrap(spacing:12,runSpacing:8,children:[
+      DropdownButton<int>(value:playerFilter,onChanged:(v)=>setState(()=>playerFilter=v??0),items:[DropdownMenuItem(value:0,child:Text(tx('모든 인원','全人数','Any players'))),for(var i=2;i<=10;i++) DropdownMenuItem(value:i,child:Text('$i ${tx('명','人','players')}'))]),
+      DropdownButton<int>(value:minuteFilter,onChanged:(v)=>setState(()=>minuteFilter=v??0),items:[DropdownMenuItem(value:0,child:Text(tx('모든 시간','全時間','Any duration'))),for(final n in [2,5,10]) DropdownMenuItem(value:n,child:Text('≤ $n ${tx('분','分','min')}'))]),
+      DropdownButton<PartyDifficulty>(value:difficulty,onChanged:(v)=>setState(()=>difficulty=v??PartyDifficulty.any),items:[for(final d in PartyDifficulty.values) DropdownMenuItem(value:d,child:Text(difficultyLabel(d)))]),
+      DropdownButton<PartyMood>(value:mood,onChanged:(v)=>setState(()=>mood=v??PartyMood.any),items:[for(final m in PartyMood.values) DropdownMenuItem(value:m,child:Text(moodLabel(m)))]),
+      FilterChip(label:Text(tx('대면 게임','対面ゲーム','Face to face')),selected:faceOnly,onSelected:(v)=>setState(()=>faceOnly=v)),
+      TextButton(onPressed:()=>setState((){playerFilter=0;minuteFilter=0;difficulty=PartyDifficulty.any;mood=PartyMood.any;faceOnly=false;recentOnly=false;}),child:Text(tx('초기화','リセット','Reset'))),
+    ]))],
+  );
   Widget catalog() => Obx(() {
     final favorites = settings.favorites.toSet();
+    final recent = settings.recentGames.toList();
     final list = games
         .where(
           (g) =>
+              filter.matches(g) && (!recentOnly || recent.contains(g.id)) &&
               (category < 0 || g.category == category) &&
               (!favoritesOnly || favorites.contains(g.id)) &&
               ('${g.ko} ${g.ja} ${g.en}'.toLowerCase().contains(
@@ -383,6 +422,7 @@ class _HomeScreenState extends State<HomeScreen> {
               )),
         )
         .toList();
+    if(recentOnly) list.sort((a,b)=>recent.indexOf(a.id).compareTo(recent.indexOf(b.id)));
     return Column(
       children: [
         Padding(
@@ -414,6 +454,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 selected: favoritesOnly,
                 onSelected: (v) => setState(() => favoritesOnly = v),
               ),
+              const SizedBox(width:6),
+              FilterChip(label:Text(tx('최근','最近','Recent')),selected:recentOnly,onSelected:(v)=>setState(()=>recentOnly=v)),
               for (int i = 0; i < 5; i++)
                 Padding(
                   padding: const EdgeInsets.only(left: 6),
@@ -426,8 +468,9 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
         ),
+        filters(),
         Expanded(
-          child: ListView.builder(
+          child: list.isEmpty ? Center(child:Text(tx('일치하는 게임이 없어요','該当するゲームがありません','No matching games'))) : ListView.builder(
             padding: const EdgeInsets.all(12),
             itemCount: list.length,
             itemBuilder: (context, i) {
@@ -738,6 +781,8 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
         ),
+        heading(tx('내 콘텐츠','マイコンテンツ','My content')),
+        ListTile(title:Text(tx('질문·제시어·미션 편집','質問・お題・ミッション','Edit questions, words & missions')),trailing:const Icon(Icons.chevron_right),onTap:()=>Get.to(()=>const CustomContentScreen())),
         heading(tx('고객 지원', 'サポート', 'Support')),
         ListTile(
           leading: const Icon(Icons.bug_report_outlined),

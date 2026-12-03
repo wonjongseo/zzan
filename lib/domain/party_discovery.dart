@@ -9,8 +9,8 @@ PartyDifficulty difficultyOf(int id) => const {5,6,7,8,10,15,32,37,38,45,46,48}.
     ? PartyDifficulty.hard
     : const {1,4,9,13,14,17,18,19,20,25,27,29,30,31,33,34,39,40,44,47,49,50}.contains(id)
         ? PartyDifficulty.medium : PartyDifficulty.easy;
-PartyMood moodOf(int id) => id >= 31 && id <= 40 ? PartyMood.thoughtful
-    : const {3,35,36,41,42,43,47,48,49}.contains(id) ? PartyMood.icebreaker
+PartyMood moodOf(int id) => const {3,35,36,41,42,43,47,48,49}.contains(id) ? PartyMood.icebreaker
+    : id >= 31 && id <= 40 ? PartyMood.thoughtful
     : id >= 21 && id <= 30 ? PartyMood.luck : PartyMood.energetic;
 int estimatedMinutes(int id) => const {31,32,33,34,37,38,40,46,48}.contains(id) ? 10
     : const {4,5,6,7,8,9,10,25,29,30,35,36,41,43,44,45,49}.contains(id) ? 5 : 2;
