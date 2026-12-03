@@ -210,7 +210,7 @@ class _SkillGameState extends GameState<SkillGame> {
                 ball = (ball + drift + (rng.nextDouble() - .5) * (ctx.challenge ? .08 : .045)).clamp(
                   -1,
                   1,
-                );
+                ).toDouble();
               }
               if (ball.abs() < .24) stable += 100;
             });

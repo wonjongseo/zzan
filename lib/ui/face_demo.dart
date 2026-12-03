@@ -40,7 +40,7 @@ class _FacePainter extends CustomPainter{
     if(gesture=='raise'){l=p+const Offset(-24,-12);r=p+const Offset(24,-12);}
     if(gesture=='point'){r=p+const Offset(35,12);}
     if(gesture=='carrot'){l=p+const Offset(-3,9);r=p+const Offset(3,14);}
-    final motion=gesture=='clap'?math.sin(progress*math.pi*2).abs():progress;
+    final motion=gesture=='clap'?math.sin(progress*math.pi*(id==1&&frame==6?2:1)).abs():progress;
     l=Offset.lerp(p+const Offset(-23,39),l,motion)!;r=Offset.lerp(p+const Offset(23,39),r,motion)!;
     line(c,left,l,skin,5);line(c,right,r,skin,5);hand(c,l,skin,up:true);hand(c,r,skin,up:true);
     label(c,String.fromCharCode(65+n),p+const Offset(0,57));

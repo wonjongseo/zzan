@@ -39,7 +39,7 @@ class AppSettings extends GetxController with WidgetsBindingObserver {
     prefs.setStringList('recentGames',recentGames.map((v)=>'$v').toList());
   }
   void saveContent(String key,RxList<String> field,List<String> values) {
-    field.assignAll(values.map((v)=>v.trim()).where((v)=>v.isNotEmpty).toSet().take(100));
+    field.assignAll(values.map((v)=>v.trim()).where((v)=>v.isNotEmpty&&v.length<=120).toSet().take(100));
     prefs.setStringList(key,field.toList());
   }
   @override
