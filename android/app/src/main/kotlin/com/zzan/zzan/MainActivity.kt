@@ -1,6 +1,8 @@
 package com.zzan.zzan
 
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.media.SoundPool
@@ -50,6 +52,18 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         nearbyBridge = NearbyBridge(this, flutterEngine.dartExecutor.binaryMessenger)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.zzan/support")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "openEmail") { result.notImplemented(); return@setMethodCallHandler }
+                val value = call.arguments as? String
+                if (value == null || !value.startsWith("mailto:visionwill3322@gmail.com?")) {
+                    result.success(false); return@setMethodCallHandler
+                }
+                try {
+                    startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse(value)))
+                    result.success(true)
+                } catch (_: Exception) { result.success(false) }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.zzan/eos_bootstrap")
             .setMethodCallHandler { call, result ->
                 if (call.method != "prepare") { result.notImplemented(); return@setMethodCallHandler }

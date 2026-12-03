@@ -27,6 +27,21 @@ import AVFoundation
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     nearbyBridge = NearbyBridge(messenger: engineBridge.applicationRegistrar.messenger())
+    let support = FlutterMethodChannel(
+      name: "com.zzan/support",
+      binaryMessenger: engineBridge.applicationRegistrar.messenger()
+    )
+    support.setMethodCallHandler { call, result in
+      guard call.method == "openEmail" else { result(FlutterMethodNotImplemented); return }
+      guard let value = call.arguments as? String,
+            let url = URL(string: value), url.scheme == "mailto",
+            url.absoluteString.hasPrefix("mailto:visionwill3322@gmail.com?") else {
+        result(false); return
+      }
+      DispatchQueue.main.async {
+        UIApplication.shared.open(url, options: [:]) { opened in result(opened) }
+      }
+    }
     let channel = FlutterMethodChannel(
       name: "com.zzan/feedback",
       binaryMessenger: engineBridge.applicationRegistrar.messenger()
