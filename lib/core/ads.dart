@@ -33,12 +33,19 @@ class AdService extends GetxService {
     defaultValue: 'ca-app-pub-9712392194582442/5427511405',
   );
   final available = false.obs;
+  final removed = false.obs;
+  Future<void> setRemoved(bool value) async {
+    removed.value=value;
+    if(value){available.value=false;_interstitial?.dispose();_interstitial=null;}
+    else {await initialize();}
+  }
   InterstitialAd? _interstitial;
   bool _loading = false;
   DateTime? _lastShown;
   int _completed = 0;
   final SharedPreferences prefs;
   AdService(this.prefs) {
+    removed.value=prefs.getBool('verifiedAdRemoval')??false;
     _completed = prefs.getInt('adSessions') ?? 0;
     final stamp = prefs.getInt('lastAdTime');
     if (stamp != null) _lastShown = DateTime.fromMillisecondsSinceEpoch(stamp);
@@ -55,7 +62,7 @@ class AdService extends GetxService {
             : 'ca-app-pub-3940256099942544/4411468910')
       : (Platform.isAndroid ? androidInterstitial : iosInterstitial);
   Future<void> initialize() async {
-    if (!supported || (!testMode && !liveMode)) return;
+    if (removed.value || !supported || (!testMode && !liveMode)) return;
     if (bannerId.isEmpty && interstitialId.isEmpty) return;
     try {
       if (!testMode) {
@@ -75,6 +82,7 @@ class AdService extends GetxService {
         if (!await ConsentInformation.instance.canRequestAds()) return;
       }
       await MobileAds.instance.initialize();
+      if(removed.value)return;
       available.value = true;
       loadInterstitial();
     } catch (_) {}
@@ -104,7 +112,7 @@ class AdService extends GetxService {
   }
 
   Future<void> completedSession() async {
-    if (!available.value) return;
+    if (removed.value || !available.value) return;
     if (!testMode && !await ConsentInformation.instance.canRequestAds()) return;
     _completed++;
     await prefs.setInt('adSessions', _completed);
@@ -115,6 +123,7 @@ class AdService extends GetxService {
       loadInterstitial();
       return;
     }
+    if(removed.value||!available.value)return;
     final ad = _interstitial;
     if (ad == null) {
       loadInterstitial();
@@ -137,6 +146,7 @@ class AdService extends GetxService {
     try {
       _lastShown = DateTime.now();
       await prefs.setInt('lastAdTime', _lastShown!.millisecondsSinceEpoch);
+      if(removed.value||!available.value){ad.dispose();return;}
       await ad.show();
       await done.future;
     } catch (_) {

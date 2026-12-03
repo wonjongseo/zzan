@@ -64,6 +64,24 @@ class MainActivity : FlutterActivity() {
                     result.success(true)
                 } catch (_: Exception) { result.success(false) }
             }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.zzan/purchase")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "verifyGooglePurchase") { result.notImplemented(); return@setMethodCallHandler }
+                try {
+                    val data = call.argument<String>("data") ?: error("missing data")
+                    val signature = call.argument<String>("signature") ?: error("missing signature")
+                    val key = call.argument<String>("key") ?: error("missing public key")
+                    val receipt = org.json.JSONObject(data)
+                    val validPackage = receipt.optString("packageName") == packageName
+                    val validProduct = receipt.optString("productId") == "zzan_remove_ads" ||
+                        (receipt.optJSONArray("productIds")?.let { ids -> (0 until ids.length()).any { ids.optString(it) == "zzan_remove_ads" } } ?: false)
+                    val publicKey = java.security.KeyFactory.getInstance("RSA").generatePublic(java.security.spec.X509EncodedKeySpec(android.util.Base64.decode(key, android.util.Base64.DEFAULT)))
+                    val verifier = java.security.Signature.getInstance("SHA1withRSA")
+                    verifier.initVerify(publicKey)
+                    verifier.update(data.toByteArray(Charsets.UTF_8))
+                    result.success(validPackage && validProduct && receipt.optInt("purchaseState", -1) == 0 && verifier.verify(android.util.Base64.decode(signature, android.util.Base64.DEFAULT)))
+                } catch (_: Exception) { result.success(false) }
+            }
         if (speech == null) {
             speech = TextToSpeech(applicationContext) { status ->
                 speechReady = status == TextToSpeech.SUCCESS

@@ -2,6 +2,7 @@ import Flutter
 import UIKit
 import CoreHaptics
 import AVFoundation
+import StoreKit
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
@@ -40,6 +41,19 @@ import AVFoundation
       }
       DispatchQueue.main.async {
         UIApplication.shared.open(url, options: [:]) { opened in result(opened) }
+      }
+    }
+    let purchase = FlutterMethodChannel(name: "com.zzan/purchase", binaryMessenger: engineBridge.applicationRegistrar.messenger())
+    purchase.setMethodCallHandler { call, result in
+      guard call.method == "verifyEntitlement" else { result(FlutterMethodNotImplemented); return }
+      guard let product = call.arguments as? String, product == "zzan_remove_ads" else { result(false); return }
+      Task { @MainActor in
+        for await item in StoreKit.Transaction.currentEntitlements {
+          if case .verified(let transaction) = item, transaction.productID == product, transaction.revocationDate == nil, !transaction.isUpgraded {
+            result(true); return
+          }
+        }
+        result(false)
       }
     }
     let channel = FlutterMethodChannel(

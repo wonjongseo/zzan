@@ -8,6 +8,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import 'core/ads.dart';
+import 'core/ad_purchase.dart';
+import 'ui/ad_purchase_screen.dart';
 import 'core/l10n.dart';
 import 'core/services.dart';
 import 'core/audio_palette.dart';
@@ -33,7 +35,9 @@ Future<void> main() async {
   final settings = Get.put(AppSettings(prefs));
   final feedback = Get.put(FeedbackService(settings));
   final ads = Get.put(AdService(prefs));
+  final purchases=Get.put(AdPurchaseService(prefs,ads));
   runApp(const ZzanApp());
+  unawaited(purchases.initialize());
   unawaited(feedback.preload());
   unawaited(ads.initialize());
   try {
@@ -785,6 +789,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
         ),
+        if(AdPurchaseService.configured) ListTile(leading:const Icon(Icons.block),title:Text(tx('광고 제거','広告を削除','Remove ads')),subtitle:Text(tx('1회 구매 · 구매 복원','買い切り・購入の復元','One-time purchase · restore')),trailing:const Icon(Icons.chevron_right),onTap:()=>Get.to(()=>const AdPurchaseScreen())),
         heading(tx('내 콘텐츠','マイコンテンツ','My content')),
         ListTile(title:Text(tx('질문·제시어·미션 편집','質問・お題・ミッション','Edit questions, words & missions')),trailing:const Icon(Icons.chevron_right),onTap:()=>Get.to(()=>const CustomContentScreen())),
         heading(tx('고객 지원', 'サポート', 'Support')),
