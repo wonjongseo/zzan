@@ -6,7 +6,11 @@ class FaceDemo extends StatelessWidget{
   const FaceDemo({super.key,required this.id,required this.frame,this.reduced=false});
   final int id,frame;
   final bool reduced;
-  @override Widget build(BuildContext context)=>id>=31?FaceStoryboard(id:id,frame:frame,reduced:reduced):SizedBox(height:168,width:double.infinity,child:RepaintBoundary(child:TweenAnimationBuilder<double>(key:ValueKey((id,frame)),tween:Tween(begin:0.0,end:1.0),duration:Duration(milliseconds:reduced||MediaQuery.disableAnimationsOf(context)?0:650),builder:(_,t,__)=>CustomPaint(painter:_FacePainter(id,frame,Theme.of(context).colorScheme.primary,t)))));
+  @override Widget build(BuildContext context){
+    if(id>=31){return Column(mainAxisSize:MainAxisSize.min,children:[if(const {41,46,48}.contains(id)) gestureScene(context),FaceStoryboard(id:id,frame:frame,reduced:reduced)]);}
+    return gestureScene(context);
+  }
+  Widget gestureScene(BuildContext context)=>SizedBox(height:168,width:double.infinity,child:RepaintBoundary(child:TweenAnimationBuilder<double>(key:ValueKey((id,frame)),tween:Tween(begin:0.0,end:1.0),duration:Duration(milliseconds:reduced||MediaQuery.disableAnimationsOf(context)?0:650),builder:(_,t,__)=>CustomPaint(painter:_FacePainter(id,frame,Theme.of(context).colorScheme.primary,t)))));
 }
 class _FacePainter extends CustomPainter{
   _FacePainter(this.id,this.frame,this.accent,this.progress);

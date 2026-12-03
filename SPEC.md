@@ -1,7 +1,7 @@
 # ZZAN — 제품 및 개발 사양서
 
-- 버전: 1.4.2+7 (Android 연결·다국어 개선 후보)
-- 업데이트: 2026-12-02
+- 버전: 1.5.0+8 (출시 후보)
+- 업데이트: 2026-12-04
 - 저장소: https://github.com/wonjongseo/zzan
 - 상태: 오프라인 50종 플레이 로직, 공통 시스템, 모바일 프로젝트 및 광고 통합을 구현. 출시 후보 소스이며, 실기기 검증·실광고 설정·서명·심사 전에는 출시 완료가 아니다.
 - 이 문서는 실제 구현 상태와 향후 계획을 구분한다. 확정된 사양 변경은 해당 작업 브랜치에서 즉시 갱신한다.
@@ -216,16 +216,16 @@ AdMob이 주요 수익 모델이다. 다만 사용자 체류와 광고 정책을
 | 영역 | 현재 구현 | 출시 전 확인 및 차이 |
 |---|---|---|
 | 게임 01~10 | 차례, 369 입력, 31, 눈치, 손 쌓기, 박자 및 진행자 판정 | 실제 구두/물리 손 모드, BPM 정밀 동기화는 후속 개선 |
-| 게임 11~20 | 개인별 순차 경쟁, 타이머, 터치, Flame 이동 과녁, 센서 및 터치 대체 | 기기별 센서·입력 지연, 반응속도는 1시행, 색 인지 접근성 검토 |
+| 게임 11~20 | 개인별 순차 경쟁, 타이머, 터치, Flame 이동 과녁, 센서 및 터치 대체 | 기기별 센서·입력 지연, 반응속도는 3시행 중앙값, 색 인지 대체 도형 모드 구현; 검증 필요 |
 | 게임 21~30 | 룰렛, 폭탄, 랜덤 선택, 멀티터치 추첨, 사다리, 숫자·제스처 게임 | 간단한 수학 기반 움직임(Forge2D 미채택); 물리 체감 튜닝 |
 | 게임 31~40 | 비밀 카드 전달, 라이어, 마피아, 투표/예측/블러핑 | 실제 참가자 그룹과 규칙·동점 및 정보 노출 QA |
 | 게임 41~50 | 질문·선택·협동, 단어 입력, 제한시간, 팀 몸짓, 그림 전달 | 카드 콘텐츠 확장, 언어별 검수, 실제 모임 테스트 |
 | 플레이 모드 | 개별/랜덤/파티/토너먼트/균형 팀/커플/커스텀 | 한 기기 순차 진행; 토너먼트 두 사람씩 단일 탈락, 동점 재경기 |
-| 홈/저장 | 카탈로그, 이름/색, 즐겨찾기, 검색/카테고리, 세션 기록 및 삭제 | 인원/시간/난이도/분위기 필터·최근 게임·라운드 경계 복구 구현; 실기기 검증 및 프리셋 확대 |
+| 홈/저장 | 카탈로그, 이름/색, 즐겨찾기, 검색/카테고리, 세션 기록 및 삭제 | 인원/시간/난이도/분위기 필터·최근 게임·라운드 경계 복구 구현; 실기기 검증 및 이름 그룹 프리셋 구현 |
 | 연출 | 다크+라임 테마, 50종 자체 벡터 일러스트, 마스코트, 150단계 게임 설명(3개 언어), 10개 피드백 이벤트, 결과 파티클/진입·카드 뒤집기/폭탄 박동/주사위, iOS·Android 네이티브 WAV 재생과 햅틱, 설정 테스트 | 실제 소리 지연, 기기별 촉감, 60fps, 성능·언어·접근성 실기기 QA |
 | 광고 | UMP 동의 확인 및 개인정보 설정, 홈/카탈로그 배너, 세션 종료 전면광고, 등록된 앱 ID와 실광고 단위 ID, 공식 테스트 광고 단위 ID | 실기기 광고 노출, 동의 메시지/지역별 적용 및 노출 정책 확인 |
 | 출시 | Android와 iOS 플랫폼 프로젝트, 아이콘, 버전, 가이드 | 스토어 제출·서명·계정·실기기 빌드 및 테스트는 별도 |
-| 선택적 확장 | 초기 범위가 아닌 IAP/보상형 광고, 사용자 제작 콘텐츠 | 수익성·개인정보·서버 비용 검토 이후 결정 (미구현) |
+| 선택적 확장 | 초기 범위가 아닌 IAP/보상형 광고, 사용자 제작 콘텐츠 | 광고 제거 IAP 및 사용자 콘텐츠는 구현; 보상형 광고는 미포함 |
 
 ### 현재 결정한 세부 사양
 
@@ -381,3 +381,14 @@ Preserve the original lime and lavender ZZ marks and dark inner background. Remo
 
 ### Dart 3.10.8 compatibility
 - Target Flutter 3.38.9 (Dart 3.10.8) in both CI jobs to reproduce the developer environment; no global Flutter upgrade required for this baseline. Pin in_app_purchase 3.3.0, Android 0.5.0 and StoreKit 0.4.13; later Android plugin versions require Dart 3.12. Existing signed-purchase verification and restore APIs remain available in 0.5.0. Pin QR scanner 7.5.0 and share_plus 12.0.2, retain AdMob 9.2.0. Package manifests declare compatibility with the Dart/Flutter baseline. Re-resolve dependencies using flutter pub get; do not hand-edit generated locks. CI uploads resolved pubspec.lock for review. Android build tooling adjusted to AGP 8.13.2 (also used by AdMob 9.2.0), Gradle 8.14 and Kotlin 2.2.20 rather than newer 9.3/9.5/2.4 tooling outside Flutter 3.38's known range. Native build and resolver results remain subject to CI verification. No changes to game or purchase behavior, ad IDs or EOS exclusion.
+
+
+## P0/P1 기존 요구사항 보완 (2026-12-04)
+- 리듬: 단조 시계 기준으로 BPM 50~160, 반 박자 위치 계산 및 지연 시 지난 신호 생략. 디지털 5/6/7/8/10 게임의 네 박자, 딸기 선택형 정밀 판정(준비 1박자+8개 반 박자 슬롯, 최대 100ms 또는 슬롯 간격 1/3 허용, 각 슬롯 중복 불가), 설정을 라운드 중 고정. 구두·손동작은 진행자 판정. 네트워크 리듬은 기존 공유 변형 규칙 유지.
+- 반응속도 3회 중앙값, 조기 입력·시간 초과 10000ms; 색깔 함정 도형 모드(시작 후 고정), 균형 타이머 누적 실제 시간 기준 및 병뚜껑 감속 궤적 개선.
+- 참가자 이름 그룹 최대 10개를 저장·불러오기·덮어쓰기·삭제하고 팀/커플/게임 최소 인원 조건을 검증. 파티 데이터 삭제에 그룹 포함.
+- 대면 시범: 1–10 및 25–30 중 대상 15종의 손동작/지목/이동/박자 시범 개선, 31–50은 각 게임의 독립 단계별 도식과 애니메이션. 41/46/48 기존 인물/손 그림 유지. 한국어·일본어·영어 규칙 문구와 일부 카탈로그 안내를 새 로직에 맞춤. 모든 35종은 예시 기반이며 실사 영상·완전한 손동작 인식이 아니다.
+- 50종 가이드와 소스 구조 검토, 테스트 확장(3개 화면 크기와 큰 글꼴에서 전 게임 시작/건너뛰기, 반응속도 3회, 도형 모드, 그룹 저장, 박자 계산, 대면 시범 렌더링). 모든 게임의 모든 승패 분기 및 3개 언어 원어민 검수는 이 자동 테스트의 범위를 넘어선다.
+- 기존 CI 확인: Flutter 3.38.9/Dart 3.10.8에서 의존성 해석·analyze(info 제외)·98 테스트 성공. Android Nearby 19.5.1 Kotlin 2.4 메타데이터 충돌로 19.3.0으로 조정; iOS AdMob 6.0.0의 기존 Podfile.lock 제거 및 재해석, CI에서 Podfile.lock 산출. 새 CI에는 Android AAB release 및 iOS 무서명 release 빌드 추가. 최신 커밋 자동검사 및 실제 빌드 결과는 Actions 기준, 성공으로 추정하지 않는다.
+- 기존 Wi-Fi/핫스팟/Nearby Bluetooth 연결 로직 및 게임 50종 유지. SDK 버전 교체 후 실제 기기 상호운용 검증은 필요. EOS 및 서버 비용 도입 없음.
+- 상세 점검 범위와 남은 검증: [docs/REQUIREMENT_AUDIT.md](docs/REQUIREMENT_AUDIT.md).

@@ -1,32 +1,32 @@
 # ZZAN — Party Club
 
-한국식 놀이와 조작형 미니게임을 합친 오프라인 파티 게임. Flutter/GetX + Flame 기반의 iOS/Android 앱. 게임 50종, 한국어/일본어/영어를 제공하는 v1.4.2 Android 연결 및 다국어 개선 후보입니다.
+한국식 놀이와 조작형 미니게임을 합친 오프라인 파티 게임. Flutter/GetX + Flame 기반의 iOS/Android 앱. 게임 50종, 한국어/일본어/영어를 제공하는 v1.5.0 출시 후보입니다.
 
 - [제품 사양 및 현재 상태](SPEC.md)
 - [출시 체크리스트](docs/RELEASE_CHECKLIST.md)
 - [무료 멀티플레이 설정 및 테스트](docs/MULTIPLAYER.md)
 - [개발 작업 규칙](AGENTS.md)
 
-## 실행 (Flutter 3.50.1에서 개발)
+## 실행 (Flutter 3.38.9 / Dart 3.10.8)
 
 Mac에서 Flutter, Xcode, Android Studio/SDK를 준비하고:
 
 ```sh
 flutter pub get
-flutter analyze
+flutter analyze --no-fatal-infos
 flutter test
 flutter devices
 flutter run
 ```
 
-지원 기본값은 Android API 23 이상(Flutter 및 각 플러그인의 실제 최솟값 적용), iOS 15 이상, 세로·가로 적응형 화면입니다. 양 플랫폼의 스토어 앱 식별자는 `com.wonjongseo.zzan`입니다. Android Kotlin 소스 namespace는 기존 `com.zzan.zzan`을 유지합니다.
+지원 기본값은 Android API 24 이상(Flutter 및 각 플러그인의 실제 최솟값 적용), iOS 15 이상, 세로·가로 적응형 화면입니다. 양 플랫폼의 스토어 앱 식별자는 `com.wonjongseo.zzan`입니다. Android Kotlin 소스 namespace는 기존 `com.zzan.zzan`을 유지합니다.
 
 ## Android 빌드 확인 및 다국어
 
 ```sh
 flutter doctor -v
 flutter pub get
-flutter analyze
+flutter analyze --no-fatal-infos
 flutter test
 flutter build apk --debug
 flutter devices
@@ -102,3 +102,9 @@ flutter build ipa --release
 - 대면 가이드의 빠른 규칙과 시범 전환, 규칙 공유, 저장된 변형, 중복 없는 추천, LAN 초대 QR 지원. Android 오프라인 QR 모델은 포함 용량 측정 대상이며 결제 SDK 지원에 맞춰 최소 API 24.
 - [스토어 등록 문구 및 설정](docs/STORE_LISTING.md), [공개 사이트 게시 안내](docs/SITE_PUBLISH.md), [광고 제거 구매 설정](docs/AD_REMOVAL.md).
 - `flutter analyze --no-fatal-infos`는 CI 오류/경고를 실패 처리하고 info 린트는 출력합니다. 실기기 외 자동 검사는 GitHub Actions에서 확인합니다.
+
+## 기존 요구사항 보완
+- 반응속도: 참가자마다 3회 측정, 중앙값 비교. 조기 터치/시간 초과는 10000ms 벌점. 색깔 함정: 시작 전 전체 참가자의 도형 모드 선택. 멀티플레이는 기존 개인 조작형 점수 투영 유지.
+- 박자: 50~160 BPM, 한 기준 시각에 맞춘 박자 및 반 박자. 딸기는 기존 횟수 모드와 선택형 타이밍 판정(준비 1박자 후 8개 반 박자 슬롯)을 제공. 실제 음성/동작 판정은 사람이 합니다.
+- 참가자 그룹 최대 10개 저장/호출/삭제, 35종 대면 시범의 구체적인 단계 표시, 작은 화면/가로/태블릿 테스트 추가.
+- Android Kotlin 2.2.20과 호환을 위해 Nearby 19.3.0 사용. iOS는 AdMob 변경으로 이전 CocoaPods lock을 재생성해야 합니다: `flutter pub get`, `cd ios && pod install --repo-update`. CI가 실제 해석한 lock을 확인합니다. 양 플랫폼 빌드/실기기 QA는 별개입니다.

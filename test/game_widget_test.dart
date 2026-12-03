@@ -62,6 +62,43 @@ void main() {
     });
   }
 
+  for(final size in [const Size(320,568),const Size(640,360),const Size(1024,768)]){
+    testWidgets('all games open and skip at $size with large text',(t)async{
+      t.view.devicePixelRatio=1;t.view.physicalSize=size;
+      addTearDown(t.view.resetPhysicalSize);addTearDown(t.view.resetDevicePixelRatio);
+      for(final g in games){
+        await t.pumpWidget(GetMaterialApp(locale:const Locale('en'),theme:ThemeData.dark(),builder:(context,child)=>MediaQuery(data:MediaQuery.of(context).copyWith(textScaler:const TextScaler.linear(1.2)),child:child!),home:GameScreen(key:ValueKey(g.id),game:g,players:playersFor(g))));
+        await t.pumpAndSettle();
+        expect(t.takeException(),isNull,reason:'guide ${g.id} at $size');
+        final start=find.text('Start game');await t.ensureVisible(start);await t.tap(start);await t.pumpAndSettle();
+        expect(t.takeException(),isNull,reason:'play ${g.id} at $size');
+        await t.tap(find.byTooltip('Skip round'));await t.pumpAndSettle();
+        expect(find.text('Round skipped'),findsOneWidget,reason:'result ${g.id} at $size');
+        expect(t.takeException(),isNull);
+        await t.pumpWidget(const SizedBox.shrink());await t.pump();
+      }
+    });
+  }
+  testWidgets('reaction ranks only after each of three trials',(t)async{
+    await launch(t,games[10]);
+    for(var player=0;player<2;player++){
+      for(var attempt=0;attempt<3;attempt++){
+        final start=find.text('Start');await t.ensureVisible(start);await t.tap(start);await t.pump();
+        final wait=find.text('WAIT');await t.ensureVisible(wait);await t.tap(wait);await t.pumpAndSettle();
+        if(player==0||attempt<2)expect(find.text('Round results'),findsNothing);
+      }
+    }
+    expect(find.text('Round results'),findsOneWidget);expect(find.text('10000'),findsNWidgets(2));
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+  testWidgets('color trap has selectable shape-only mode',(t)async{
+    await launch(t,games[13]);
+    final mode=find.text('Shape mode');await t.ensureVisible(mode);await t.tap(mode);await t.pumpAndSettle();
+    final start=find.text('Start');await t.ensureVisible(start);await t.tap(start);await t.pump();
+    expect(find.text('● Circle'),findsOneWidget);expect(find.text('▲ Triangle'),findsOneWidget);
+    await t.tap(find.byTooltip('Skip round'));await t.pumpAndSettle();await t.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('31 reaches a real result', (t) async {
     await launch(t, games[1]);
     for (var n = 1; n <= 28; n += 3) {

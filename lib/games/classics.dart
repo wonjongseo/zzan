@@ -57,15 +57,15 @@ class _ClassicGameState extends GameState<ClassicGame> {
 
   final rhythm=RhythmClock();
   int bpm=60;
-  bool strictRhythm=false;
+  bool strictRhythm=false,rhythmConfigured=false;
   final hitSlots=<int>{};
   int rhythmErrors=0;
   BeatGrid get grid=>BeatGrid(bpm);
   @override void clearTimers(){rhythm.stop();super.clearTimers();}
   Widget rhythmOptions()=>Column(children:[
     Text('$bpm BPM'),
-    Slider(min:50,max:160,divisions:22,value:bpm.toDouble(),onChanged:(v)=>refresh(()=>bpm=v.round())),
-    if(ctx.game.id==7)SwitchListTile(title:Text(tx('정밀 박자 판정','拍の精密判定','Precise rhythm scoring')),subtitle:Text(tx('준비 1박자 뒤 첫 칸부터 반 박자마다 한 번씩 터치','準備1拍の後、最初から半拍ごとに1回タップ','One count-in beat, then tap the first slots at half-beat intervals')),value:strictRhythm,onChanged:(v)=>refresh(()=>strictRhythm=v)),
+    Slider(min:50,max:160,divisions:22,value:bpm.toDouble(),onChanged:rhythmConfigured?null:(v)=>refresh(()=>bpm=v.round())),
+    if(ctx.game.id==7)SwitchListTile(title:Text(tx('정밀 박자 판정','拍の精密判定','Precise rhythm scoring')),subtitle:Text(tx('준비 1박자 뒤 첫 칸부터 반 박자마다 한 번씩 터치','準備1拍の後、最初から半拍ごとに1回タップ','One count-in beat, then tap the first slots at half-beat intervals')),value:strictRhythm,onChanged:rhythmConfigured?null:(v)=>refresh(()=>strictRhythm=v)),
   ]);
   void strawberryTap(){
     if(!rhythm.running||!started)return;
@@ -81,7 +81,7 @@ class _ClassicGameState extends GameState<ClassicGame> {
   }
   void beatStart() {
     if (started) return;
-    refresh(() {started=true;beat=0;hitSlots.clear();rhythmErrors=0;});
+    refresh(() {started=true;rhythmConfigured=true;beat=0;hitSlots.clear();rhythmErrors=0;});
     final precise=ctx.game.id==7&&strictRhythm;
     rhythm.start(grid,(index){refresh(()=>beat=precise?index-1:index+1);feedback.emit(FeedbackKind.tick,cue:index==0?'clap':'tick');},beats:precise?5:4,divisions:precise?2:1,onDone:() {
       if (ctx.game.id == 7) {

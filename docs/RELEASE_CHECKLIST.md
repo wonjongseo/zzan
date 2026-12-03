@@ -64,3 +64,9 @@ ZZAN — 한 대의 스마트폰으로 친구들과 함께 즐기는 50가지 �
 - [ ] Re-run both native builds with google_mobile_ads 9.2.0 (Gradle 9 and iOS Swift Package Manager support); check actual ads and consent, no AdMob ID changes. Refresh generated dependency locks with flutter pub get / CocoaPods as applicable before release.
 
 - [ ] Flutter 3.38.9 / Dart 3.10.8 dependency resolution, analyze, tests and both native builds; check generated lock files from CI before release.
+
+## 기존 요구사항 보완 검증
+- [ ] 50게임 × 3개 화면 크기 + 큰 글꼴 시작/종료, 반응속도 3회 및 도형 모드, 그룹 저장·삭제, 정밀 박자·대면 시범 렌더링 자동 테스트 통과
+- [ ] BPM 50/90/160, 정밀 딸기 입력 허용 범위 및 실제 소리·진동 지연, 중단·재시작, 서로 다른 화면과 언어 검증
+- [ ] Android Nearby 19.3.0 및 iOS Podfile.lock 재생성, Android Debug/AAB Release, iOS Simulator/unsigned Release 빌드 통과. CI 산출 lock 파일 검토
+- [ ] 50종 전체 규칙의 결과 분기 및 현지 사용자 설명 이해도, 실제 성능·센서·네트워크 확인

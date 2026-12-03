@@ -6,7 +6,7 @@ class BeatGrid {
   const BeatGrid(this.bpm);
   final int bpm;
   int at(int subdivision,{int divisions=1})=>(subdivision*60000000/(bpm*divisions)).round();
-  int indexAt(int micros,{int divisions=1})=>micros<0?-1:(micros*bpm*divisions/60000000).floor();
+  int indexAt(int micros,{int divisions=1})=>micros<0?-1:((micros+.5)*bpm*divisions/60000000).floor();
   int nearest(int micros,{int divisions=2})=>(micros*bpm*divisions/60000000).round();
   bool matches(int micros,int slot,{int divisions=2})=>(micros-at(slot,divisions:divisions)).abs()<=min(100000,at(1,divisions:divisions)~/3);
 }

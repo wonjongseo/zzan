@@ -10,7 +10,7 @@ class PrivacyScreen extends StatelessWidget {
     final settings=Get.find<AppSettings>();
     return Scaffold(appBar:AppBar(title:Text(tx('개인정보 안내','プライバシー','Privacy'))),body:SafeArea(child:ListView(padding:const EdgeInsets.all(20),children:[
       Text(tx('기기 내 저장','端末内の保存','On-device storage'),style:Theme.of(context).textTheme.titleLarge),
-      Text(tx('ZZAN은 가입 없이 동작합니다. 이름, 즐겨찾기, 게임 기록, 설정, 사용자 카드와 세션 복구 데이터는 기기에 저장됩니다.','ZZANは登録不要です。名前、お気に入り、記録、設定、カード、復元データは端末に保存。','ZZAN requires no account. Names, favorites, history, settings, custom cards and session checkpoints are stored on your device.')),
+      Text(tx('ZZAN은 가입 없이 동작합니다. 이름, 참가자 그룹, 즐겨찾기, 게임 기록, 설정, 사용자 카드와 세션 복구 데이터는 기기에 저장됩니다.','ZZANは登録不要です。名前、参加者グループ、お気に入り、記録、設定、カード、復元データは端末に保存。','ZZAN requires no account. Names, player groups, favorites, history, settings, custom cards and session checkpoints are stored on your device.')),
       const SizedBox(height:16),
       Text(tx('네트워크 및 광고','通信と広告','Network and ads'),style:Theme.of(context).textTheme.titleLarge),
       Text(tx('선택한 멀티플레이에서 참가자 이름과 게임 상태가 다른 참가자에게 전송됩니다. Google 광고 SDK는 광고 제공 및 동의 처리를 위해 네트워크를 사용합니다. 광고 개인정보 설정은 앱 설정에서 변경할 수 있습니다.','マルチプレイでは名前とゲーム状態を参加者に送信します。Google広告SDKは広告と同意処理のため通信します。広告の設定はアプリ内で変更可能です。','Multiplayer sends player names and game state to other participants. Google ads SDK communicates for ads and consent. Use Ad privacy options in Settings.')),
