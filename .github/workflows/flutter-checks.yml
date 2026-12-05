@@ -76,14 +76,18 @@ jobs:
         id: sim_runtime
         if: steps.resolve_pods.outcome == 'success'
         run: |
+          # Flutter release builds may update the shared scheme. Restore its committed Debug launch configuration.
+          git restore --source=HEAD -- ios/Runner.xcodeproj/xcshareddata/xcschemes/Runner.xcscheme
           xcrun simctl list runtimes
-          xcodebuild -workspace ios/Runner.xcworkspace -scheme Runner -showdestinations > /tmp/zzan-destinations.txt 2>&1 || true
+          xcodebuild -workspace ios/Runner.xcworkspace -scheme Runner -configuration Debug -showdestinations > /tmp/zzan-destinations.txt 2>&1 || true
           cat /tmp/zzan-destinations.txt
-          if ! grep -q 'platform:iOS Simulator' /tmp/zzan-destinations.txt; then
+          if ! grep -q 'name:Any iOS Simulator Device' /tmp/zzan-destinations.txt; then
             xcodebuild -downloadPlatform iOS
           fi
           xcrun simctl list runtimes
-          xcodebuild -workspace ios/Runner.xcworkspace -scheme Runner -showdestinations
+          xcodebuild -workspace ios/Runner.xcworkspace -scheme Runner -configuration Debug -showdestinations
+          # Validate the project-level destination too: Flutter queries the project before building the workspace.
+          xcodebuild -project ios/Runner.xcodeproj -scheme Runner -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -showBuildSettings > /tmp/zzan-simulator-settings.txt
       - name: Build iOS simulator debug
         if: steps.sim_runtime.outcome == 'success'
         run: flutter build ios --simulator --debug --dart-define=ADMOB_TEST_MODE=true --verbose

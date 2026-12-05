@@ -18,3 +18,7 @@
 ## CI 확인 추가
 - 중간 안정화 커밋 `62969ced`의 [47140729497](https://github.com/wonjongseo/zzan/actions/runs/47140729497): Flutter pub get/analyze 및 158개 테스트 통과. 후속 커밋으로 빌드 취소. 최종 커밋에는 추가 테스트와 네트워크 경계 변경이 있어 독립 재검증 필요.
 - 기존 47136492766 iOS job: config-only, pod install 및 lock 산출 성공. Xcode 26.6에서 generic iOS Simulator destination 부재로 실패; unsigned release는 실행되지 않았다. macos-26 고정, 필요 시 `xcodebuild -downloadPlatform iOS`, unsigned release 우선 및 simulator 빌드 독립 조건으로 CI 수정. 런타임 다운로드와 새 iOS 컴파일의 실제 성공은 미확정. Apple 안내: https://developer.apple.com/documentation/xcode/downloading-and-installing-additional-xcode-components
+
+## 2026-12-05 — merged main CI follow-up
+- Main `c6bfa7ac` [workflow 47144469765](https://github.com/wonjongseo/zzan/actions/runs/47144469765): pub get and analyze --no-fatal-infos succeeded (114 informational diagnostics), 167 tests passed; Android Debug APK and Release AAB (61.0 MB) succeeded. iOS pods and unsigned Release succeeded.
+- iOS simulator Debug failed before compilation: Xcode 26.6 could not match `generic/platform=iOS Simulator` in project/workspace build requests. The checked-in Runner scheme launched Release, whose project configuration is device-only. Debug now explicitly supports both iOS SDK platforms, the shared launch action uses Debug, and CI restores the scheme after Release and checks the project-level simulator destination. The new branch requires independent CI confirmation; no device QA claimed.
