@@ -9,9 +9,10 @@ List<Player> roster(int n)=>List.generate(n,(i)=>Player(i,'P$i',0xffffffff));
 
 void main(){
   for(final game in games){
-    test('network game ${game.id} progresses to a genuine terminal result',(){
+    for (final playerCount in {game.minPlayers, 10}) {
+    test('network game ${game.id} with $playerCount players progresses to a genuine terminal result',(){
       var now=1000;
-      final r=PartyRound(game.id,roster(game.minPlayers),random:Random(game.id),now:()=>now);
+      final r=PartyRound(game.id,roster(playerCount),random:Random(game.id),now:()=>now);
       void act(int p,String action,[dynamic value]){
         expect(r.act(p,r.phase,action,value),isTrue,reason:'game ${game.id} stage ${r.stage} action $action by $p');
       }
@@ -94,10 +95,57 @@ void main(){
       final ledger=SessionScores(r.players);expect(ledger.settle(0,result,r.players),isTrue);
       final scores=Map.of(ledger.scores);expect(ledger.settle(0,result,r.players),isFalse);expect(ledger.scores,scores);
     });
+    }
   }
   test('integer buttons reject numeric double impostors without throwing',(){
     final r=PartyRound(2,roster(2));expect(r.act(0,r.phase,'add',1.0),isFalse);expect(r.count,1);expect(r.act(0,r.phase,'add',1),isTrue);
     final s=PartyRound(23,roster(2));expect(s.act(0,s.phase,'switch',s.secret.toDouble()),isFalse);expect(s.result,isNull);
+  });
+  test('all failed mission reports are losses, not a shared win',(){
+    for(final id in [33,34]){
+      final r=PartyRound(id,roster(3));
+      for(final p in r.ids){expect(r.act(p,r.phase,'ready',null),isTrue);}
+      expect(r.act(r.host,r.phase,'next',null),isTrue);
+      for(final p in r.ids){expect(r.act(p,r.phase,'choice',0),isTrue);}
+      expect(r.result!.winners,isEmpty);
+      expect(r.result!.losers,{0,1,2});
+    }
+  });
+  test('positive votes never penalize unselected participants',(){
+    final r=PartyRound(36,roster(3));
+    for(final p in r.ids){expect(r.act(p,r.phase,'vote',p==0?1:0),isTrue);}
+    expect(r.result!.winners,{0});
+    expect(r.result!.losers,isEmpty);
+    expect(r.result!.scores,{0:2,1:1,2:0});
+  });
+  test('incorrect guesses lose in Two Truths and Bluff Box',(){
+    for(final id in [35,40]){
+      final r=PartyRound(id,roster(3));
+      if(id==35){
+        expect(r.act(0,r.phase,'truth','One\none\nThree'),isFalse);
+        expect(r.act(0,r.phase,'truth','One\nTwo\nThree'),isTrue);
+        expect(r.act(0,r.phase,'lie',1),isTrue);
+      }else{expect(r.act(0,r.phase,'choice',1),isTrue);}
+      expect(r.act(1,r.phase,'choice',0),isTrue);
+      expect(r.act(1,r.phase,'choice',1),isFalse);
+      expect(r.act(2,r.phase,'choice',1),isTrue);
+      expect(r.result!.winners,{2});
+      expect(r.result!.losers,{1});
+    }
+  });
+  test('five fingers eliminates zero and all survivors win',(){
+    final r=PartyRound(41,roster(3));
+    for(var step=0;step<5;step++){
+      for(final p in r.ids){
+        expect(r.act(p,r.phase,'choice',p==0||(p==1&&step<2)?1:0),isTrue);
+      }
+    }
+    expect(r.result!.scores,{0:0,1:3,2:5});
+    expect(r.result!.winners,{1,2});
+    expect(r.result!.losers,{0});
+  });
+  test('duplicate participant IDs cannot start a round',(){
+    expect(()=>PartyRound(2,[const Player(1,'A',0),const Player(1,'B',0)]),throwsArgumentError);
   });
   test('invalid skill units and ties are consistent',(){
     final r=PartyRound(11,roster(2));

@@ -150,6 +150,7 @@ class _ConversationGameState extends GameState<ConversationGame> {
   }
 
   void countSuccess(bool correct) {
+    if (!active || ended || paused) return;
     clearTimers();
     if (correct) {
       values[current.id] = (values[current.id] ?? 0) + 1;
@@ -323,6 +324,7 @@ class _ConversationGameState extends GameState<ConversationGame> {
             }),
           if (active)
             action(tx('단어 제출', '提出', 'Submit'), () {
+              if (!active || ended || paused) return;
               final v = input.text.trim().toLowerCase();
               if (v.isEmpty) return;
               if (used.contains(v) ||
@@ -436,6 +438,7 @@ class _ConversationGameState extends GameState<ConversationGame> {
           ),
           if (!active)
             action(tx('시작', '開始', 'Start'), () {
+              if (active || ended || paused) return;
               refresh(() => active = true);
               clock(id == 50 ? 5 : 30, () {
                 countSuccess(false);

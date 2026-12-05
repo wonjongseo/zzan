@@ -111,6 +111,7 @@ class _SocialGameState extends GameState<SocialGame> {
   }
 
   void advance(int nextStage) {
+    if (ended || paused) return;
     tap();
     refresh(() {
       visible = false;
@@ -146,6 +147,8 @@ class _SocialGameState extends GameState<SocialGame> {
         )
       : handoff(current.name, () => refresh(() => visible = true));
   void vote(Player target, {bool mafia = false}) {
+    if (ended || paused || !visible || votes.containsKey(current.id) ||
+        target.id == current.id || (mafia && !alive.contains(target.id))) return;
     refresh(() => votes[current.id] = target.id);
     tap();
     if (mafia) {
@@ -495,7 +498,11 @@ class _SocialGameState extends GameState<SocialGame> {
               ],
             ),
             action(tx('다음', '次へ', 'Next'), () {
-              if (statements.any((c) => c.text.trim().isEmpty)) return;
+              final normalized = statements.map((c) => c.text.trim().toLowerCase()).toList();
+              if (normalized.any((s) => s.isEmpty) || normalized.toSet().length != 3) {
+                feedback.emit(FeedbackKind.wrong);
+                return;
+              }
               refresh(() {
                 turn = 1;
                 stage = 1;
@@ -511,6 +518,7 @@ class _SocialGameState extends GameState<SocialGame> {
             heading(tx('거짓말은 어느 것?', '嘘はどれ？', 'Which is the lie?')),
             for (int i = 0; i < 3; i++)
               action(statements[i].text, () {
+                if (ended || paused || !visible || stage != 1) return;
                 if (i == lie) {
                   winners.add(current.id);
                 } else {
@@ -607,6 +615,7 @@ class _SocialGameState extends GameState<SocialGame> {
         else
           for (final v in [true, false])
             action(v ? tx('사실', '本当', 'Truth') : tx('거짓', '嘘', 'Bluff'), () {
+              if (ended || paused || !visible || stage != 1) return;
               (v == truth ? winners : losers).add(current.id);
               refresh(() {
                 turn++;
