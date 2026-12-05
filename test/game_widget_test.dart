@@ -123,6 +123,34 @@ void main() {
       await t.pumpWidget(const SizedBox.shrink());await t.pump();
     });
   }
+  testWidgets('nunchi times out without assigning a false winner',(t)async{
+    await launch(t,games[2]);
+    await t.pump(const Duration(seconds:30));
+    await t.pumpAndSettle();
+    expect(find.text('Round results'),findsOneWidget);
+    expect(find.text('Selected'),findsNWidgets(games[2].minPlayers));
+    expect(find.text('🏆'),findsNothing);
+    expect(t.takeException(),isNull);
+    await t.pumpWidget(const SizedBox.shrink());
+    await t.pump();
+  });
+  testWidgets('two truths rejects duplicate normalized statements',(t)async{
+    await launch(t,games[34]);
+    final ready=find.widgetWithText(FilledButton,'Ready');
+    await t.ensureVisible(ready);await t.tap(ready);await t.pumpAndSettle();
+    final fields=find.byType(TextField);
+    expect(fields,findsNWidgets(3));
+    for(var i=0;i<3;i++){
+      await t.ensureVisible(fields.at(i));
+      await t.enterText(fields.at(i),['One',' one ','Three'][i]);
+    }
+    final next=find.widgetWithText(FilledButton,'Next');
+    await t.ensureVisible(next);await t.tap(next);await t.pumpAndSettle();
+    expect(find.byType(TextField),findsNWidgets(3));
+    expect(t.takeException(),isNull);
+    await t.pumpWidget(const SizedBox.shrink());
+    await t.pump();
+  });
   testWidgets('369 timeout ends the round',(t)async{
     await launch(t,games[0]);final start=find.widgetWithText(FilledButton,'Start');await t.ensureVisible(start);await t.tap(start);await t.pump();await t.pump(const Duration(seconds:5));await t.pumpAndSettle();expect(find.text('Round results'),findsOneWidget);
     await t.pumpWidget(const SizedBox.shrink());await t.pump();
