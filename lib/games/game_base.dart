@@ -71,7 +71,7 @@ abstract class GameState<T extends StatefulWidget> extends State<T>
             seconds <= 3) {
           feedback.emit(FeedbackKind.countdown);
         }
-        if (seconds <= 0) {
+        if (seconds <= 0 && !ended && !paused && t.isActive) {
           t.cancel();
           onEnd();
         }
@@ -257,7 +257,9 @@ abstract class GameState<T extends StatefulWidget> extends State<T>
   Widget selectPlayers(
     ValueChanged<Player> f, {
     Iterable<Player>? candidates,
-  }) => Wrap(
+  }) {
+    final selectingTurn = turn;
+    return Wrap(
     spacing: 8,
     runSpacing: 8,
     alignment: WrapAlignment.center,
@@ -266,7 +268,7 @@ abstract class GameState<T extends StatefulWidget> extends State<T>
         ActionChip(
           backgroundColor: Color(p.color).withValues(alpha: .23),
           onPressed: () {
-            if(ended||paused)return;
+            if(ended||paused||turn!=selectingTurn)return;
             tap();
             f(p);
           },
@@ -277,6 +279,7 @@ abstract class GameState<T extends StatefulWidget> extends State<T>
         ),
     ],
   );
+  }
   Widget handoff(String name, VoidCallback reveal) => card(
     Column(
       children: [

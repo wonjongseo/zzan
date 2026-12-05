@@ -20,6 +20,9 @@ class PartyRound {
       : rng=random??Random(), now=now??monotonicRoomMillis {
     final game=games.firstWhere((g)=>g.id==gameId);
     if (!game.supports(players.length)) throw ArgumentError('player_count');
+    if (players.map((p)=>p.id).toSet().length != players.length) {
+      throw ArgumentError('duplicate_player_id');
+    }
     _init();
   }
   final int gameId;
@@ -407,26 +410,26 @@ class PartyRound {
       case 33:case 34:
         if(action=='ready'){done.add(id);if(done.length==ids.length){done.clear();_phase('discussion',seconds:90);}}
         else if(action=='next')_phase('report');
-        else {choices[id]=value;if(choices.length==ids.length){for(final p in ids)scores[p]=choices[p] as int;_rank();}}break;
+        else {choices[id]=value;if(choices.length==ids.length){for(final p in ids)scores[p]=choices[p] as int;finish(GameResult(scores:scores,winners:ids.where((p)=>scores[p]==1),losers:ids.where((p)=>scores[p]==0)));}}break;
       case 35:
         if(action=='truth'){
           if(value is! String||value.length>480)return false;
           final lines=value.split('\n').map((s)=>s.trim()).where((s)=>s.isNotEmpty).toList();
-          if(lines.length!=3||lines.toSet().length!=3)return false;
+          if(lines.length!=3||lines.map((s)=>s.toLowerCase()).toSet().length!=3)return false;
           words.addAll(lines);_phase('markLie');
         }else if(action=='lie'){secret=value as int;_phase('guessLie');}
-        else{choices[id]=value;if(choices.length==ids.length-1){final winners=choices.keys.where((p)=>choices[p]==secret).toList();finish(GameResult(winners:winners.isEmpty?[host]:winners));}}break;
+        else{choices[id]=value;if(choices.length==ids.length-1){final winners=choices.keys.where((p)=>choices[p]==secret).toList();finish(GameResult(winners:winners.isEmpty?[host]:winners,losers:choices.keys.where((p)=>choices[p]!=secret)));}}break;
       case 36:
-        choices[id]=value;if(choices.length==ids.length){for(final p in ids)scores[p]=choices.values.where((v)=>v==p).length;_rank();}break;
+        choices[id]=value;if(choices.length==ids.length){for(final p in ids)scores[p]=choices.values.where((v)=>v==p).length;final ranked=GameResult.ranked(scores);finish(GameResult(winners:ranked.winners,scores:scores));}break;
       case 39:
         choices[id]=value;
         if(choices.length==ids.length){if(stage=='predict'){predictions.addAll(choices);choices.clear();_phase('choose');}
           else{for(var i=0;i<ids.length;i++)scores[ids[i]]=predictions[ids[i]]==choices[ids[(i+1)%ids.length]]?1:0;_rank();}}break;
       case 40:
         if(stage=='bluff'){secret=value as int;_phase('guessBluff');}
-        else{choices[id]=value;if(choices.length==ids.length-1){final wins=choices.keys.where((p)=>choices[p]==secret).toList();finish(GameResult(winners:wins.isEmpty?[host]:wins));}}break;
+        else{choices[id]=value;if(choices.length==ids.length-1){final wins=choices.keys.where((p)=>choices[p]==secret).toList();finish(GameResult(winners:wins.isEmpty?[host]:wins,losers:choices.keys.where((p)=>choices[p]!=secret)));}}break;
       case 41:
-        choices[id]=value;if(choices.length==ids.length){for(final p in ids)if(choices[p]==1)scores[p]=scores[p]!-1;choices.clear();if(scores.values.contains(0)||step>=19)_rank();else{step++;_phase('fingers');}}break;
+        choices[id]=value;if(choices.length==ids.length){for(final p in ids)if(choices[p]==1)scores[p]=scores[p]!-1;choices.clear();if(scores.values.contains(0)){finish(GameResult(scores:scores,winners:ids.where((p)=>scores[p]!>0),losers:ids.where((p)=>scores[p]==0)));}else if(step>=19){_rank();}else{step++;_phase('fingers');}}break;
       case 42:case 47:
         choices[id]=value;
         if(choices.length==ids.length){

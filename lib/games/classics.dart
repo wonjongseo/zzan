@@ -29,6 +29,12 @@ class _ClassicGameState extends GameState<ClassicGame> {
   void initState() {
     super.initState();
     initialPrompt();
+    if (ctx.game.id == 3) {
+      clock(30, () => finish(GameResult(
+        winners: pressed,
+        losers: players.where((p) => !pressed.contains(p.id)).map((p) => p.id),
+      )));
+    }
   }
 
   void initialPrompt() {
@@ -226,6 +232,7 @@ class _ClassicGameState extends GameState<ClassicGame> {
                     onPressed: pressed.contains(p.id)
                         ? null
                         : () {
+                            if (ended || paused || pressed.contains(p.id)) return;
                             final old = tapClock?.elapsedMilliseconds ?? 1000;
                             if (lastTapId != null && old <= 180) {
                               finish(

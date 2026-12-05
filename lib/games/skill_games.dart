@@ -33,7 +33,7 @@ class _SkillGameState extends GameState<SkillGame> {
   static const symbols=['●','▲','■','◆'];
   List<String> get symbolsNames=>[tx('원','丸','Circle'),tx('삼각형','三角','Triangle'),tx('사각형','四角','Square'),tx('마름모','ひし形','Diamond')];
   void finishReaction(int value){
-    if(!active||ended)return;
+    if(!active||ended||paused)return;
     reactionTrials.add(value.clamp(0,10000).toInt());
     if(reactionTrials.length==trialCount){final result=medianReaction(reactionTrials);reactionTrials.clear();finishPlayer(result);return;}
     clearTimers();watch.stop();refresh(()=>prepare());
@@ -100,7 +100,7 @@ class _SkillGameState extends GameState<SkillGame> {
 
   bool get fast => [11, 16, 18].contains(ctx.game.id);
   void finishPlayer(num value) {
-    if (!active || ended) return;
+    if (!active || ended || paused) return;
     clearTimers();
     watch.stop();
     for (final s in subscriptions) {
