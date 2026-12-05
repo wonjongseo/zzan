@@ -402,3 +402,8 @@ Preserve the original lime and lavender ZZ marks and dark inner background. Remo
 - 최신 검증 상태와 남은 범위는 docs/FINAL_STABILIZATION.md 및 GitHub Actions 참조. 실제 양 플랫폼 무선/음향/성능/결제/서명·스토어 게이트는 유지. 새로운 기능 또는 서버·EOS 도입 없음.
 
 - 중간 커밋 `62969ced` 자동 검사에서 158개 테스트 및 analyze 성공. iOS CocoaPods 해석 성공 이후 Xcode 26.6 runner에 simulator destination이 없어 실패한 로그를 확인했으며, CI에 필요 시 iOS runtime 설치 및 독립 unsigned release 빌드를 추가했다. 최종 커밋 결과는 아직 미확정.
+
+
+## 2026-12-05 — 출시 후보 CI 보완
+- main `c6bfa7ac`의 Actions 47144469765에서 Flutter 테스트 167개, Android Debug APK/Release AAB, iOS unsigned Release 빌드 성공. 정적 분석은 정보 수준 114건을 허용한 설정으로 통과했다.
+- iOS Debug 시뮬레이터 대상 선택 실패 대응: Runner 공유 스킴의 실행 구성을 Debug로 복원하고 Debug의 지원 SDK를 명시한다. CI는 Release 빌드 후 스킴을 복원하고 프로젝트 수준에서 시뮬레이터 대상을 검증한다. 새 변경의 CI와 실제 기기 QA는 미확정이다. 기존 게임 규칙, EOS 제외, LAN/Nearby, 3개 언어, 광고 정책은 변경하지 않는다.
